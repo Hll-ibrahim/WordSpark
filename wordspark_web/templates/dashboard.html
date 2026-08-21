@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row mb-4">
+  <div class="col-12">
+    <h4 class="fw-bold mb-1 text-dark">Merhaba, {{ kullanici_adi }} 👋</h4>
+    <p class="text-muted">Öğrenmeye kaldığın yerden devam et.</p>
+  </div>
+</div>
+
+<div class="row">
+  
+  <div class="col-lg-4 col-md-4 col-12 mb-4">
+    <div class="card h-100">
+      <div class="card-body">
+        <h2 class="card-title mb-2 fw-bolder text-dark">{{ tamamlanan_deste }}</h2>
+        <span class="d-block mb-1 text-muted">Tamamlanan Desteler</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4 col-md-4 col-12 mb-4">
+    <div class="card h-100">
+      <div class="card-body">
+        <h2 class="card-title mb-2 fw-bolder text-dark">{{ ogrenilen_kart }}</h2>
+        <span class="d-block mb-1 text-muted">Öğrenilen Kartlar</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4 col-md-4 col-12 mb-4">
+    <div class="card h-100">
+      <div class="card-body">
+        <h2 class="card-title mb-2 fw-bolder text-dark">%{{ ortalama_basari }}</h2>
+        <span class="d-block mb-1 text-muted">Ortalama Quiz Başarısı</span>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock content %}
