@@ -154,10 +154,32 @@
               </div>
               
               <ul class="navbar-nav flex-row align-items-center ms-auto">
-                <li class="nav-item lh-1 me-3">
-                  <span class="fw-semibold d-block">Hoş Geldin! 👋</span>
-                </li>
-              </ul>
+
+          <li class="nav-item lh-1 me-3">
+            <span class="fw-semibold d-block">
+              Hoş Geldin, {{ request.user.username|title }}! 👋
+            </span>
+          </li>
+
+        <li class="nav-item">
+          <form
+            method="post"
+            action="{% url 'logout' %}"
+            onsubmit="return confirm('Çıkış yapmak istediğinizden emin misiniz?');"
+          >
+            {% csrf_token %}
+
+            <button
+              type="submit"
+              class="btn btn-outline-danger"
+            >
+              Çıkış Yap
+            </button>
+          </form>
+
+        </li>
+
+      </ul>
             </div>
           </nav>
           <!-- / Üst Bar (Navbar) -->

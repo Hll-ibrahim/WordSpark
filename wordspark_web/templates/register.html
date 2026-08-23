@@ -1,0 +1,113 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="tr" class="light-style customizer-hide" dir="ltr" data-theme="theme-default" data-assets-path="{% static 'assets/' %}">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kayıt Ol | WordSpark</title>
+    
+    <link rel="icon" type="image/x-icon" href="{% static 'assets/img/favicon/favicon.ico' %}" />
+    <link rel="stylesheet" href="{% static 'assets/vendor/css/core.css' %}" class="template-customizer-core-css" />
+    <link rel="stylesheet" href="{% static 'assets/vendor/css/theme-default.css' %}" class="template-customizer-theme-css" />
+    <link rel="stylesheet" href="{% static 'assets/css/demo.css' %}" />
+    <link rel="stylesheet" href="{% static 'assets/vendor/css/pages/page-auth.css' %}" />
+  </head>
+
+  <body>
+    <div class="container-xxl">
+      <div class="authentication-wrapper authentication-basic container-p-y">
+        <div class="authentication-inner">
+          <div class="card">
+            <div class="card-body">
+              <div class="app-brand justify-content-center mb-4">
+                <span class="app-brand-text demo text-body fw-bolder" style="text-transform: capitalize; font-size: 1.5rem;">WordSpark</span>
+              </div>
+              
+              <h4 class="mb-2">Maceraya Başla 🚀</h4>
+              <p class="mb-4">
+    Yeni kelimeler öğrenmek için hemen hesabını oluştur.
+            </p>
+
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{{ message.tags }}" role="alert">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endif %}
+
+        {% if form.non_field_errors %}
+            <div class="alert alert-danger" role="alert">
+                {% for error in form.non_field_errors %}
+                    <div>{{ error }}</div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        <form
+            id="formAuthentication"
+            class="mb-3"
+            action="{% url 'register' %}"
+            method="POST">
+
+                {% csrf_token %}
+                <div class="mb-3">
+                  <label for="username" class="form-label">Kullanıcı Adı</label>
+                  <input type="text" class="form-control" id="username" name="username" placeholder="Kullanıcı adınızı belirleyin" autofocus required />
+
+                    {% for error in form.username.errors %}
+                        <div class="text-danger small mt-1">
+                            {{ error }}
+                        </div>
+                    {% endfor %}
+
+                </div>
+                <div class="mb-3">
+                  <label for="email" class="form-label">E-posta</label>
+                  <input type="email" class="form-control" id="email" name="email" placeholder="E-posta adresinizi girin" required />
+                   {% for error in form.email.errors %}
+                        <div class="text-danger small mt-1">
+                            {{ error }}
+                        </div>
+                    {% endfor %}
+
+                </div>
+                <div class="mb-3 form-password-toggle">
+                  <label class="form-label" for="password1">Şifre</label>
+                  <div class="input-group input-group-merge">
+                    <input type="password" id="password1" class="form-control" name="password1" placeholder="&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;" required />
+
+                  </div>
+                  {% for error in form.password1.errors %}
+                    <div class="text-danger small mt-1">
+                        {{ error }}
+                    </div>
+                {% endfor %}
+                </div>
+                <div class="mb-3 form-password-toggle">
+                  <label class="form-label" for="password2">Şifre (Tekrar)</label>
+                  <div class="input-group input-group-merge">
+                    <input type="password" id="password2" class="form-control" name="password2" placeholder="&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;" required />
+                  </div>
+                   {% for error in form.password2.errors %}
+                        <div class="text-danger small mt-1">
+                            {{ error }}
+                        </div>
+                    {% endfor %}
+                </div>
+                <div class="mb-3">
+                  <button class="btn btn-primary d-grid w-100" type="submit">Kayıt Ol</button>
+                </div>
+              </form>
+
+              <p class="text-center">
+                <span>Zaten bir hesabın var mı?</span>
+                <a href="{% url 'login' %}"><span>Giriş Yap</span></a>
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>
