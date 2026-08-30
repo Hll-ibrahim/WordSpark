@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
-from .models import Category, Deck, Card, FavoriteDeck
+from .models import Category, Deck, Card, FavoriteDeck,QuizQuestion,Quiz
+
 
 class CategorySerializer(serializers.ModelSerializer):
     class Meta:
@@ -174,4 +175,34 @@ class FavoriteDeckSerializer(serializers.ModelSerializer):
         read_only_fields = [
             'user',
         ]
-  
+        
+class QuizQuestionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = QuizQuestion
+        fields = [
+            'id',
+            'question_text',
+            'options',
+        ]
+
+
+class QuizSerializer(serializers.ModelSerializer):
+    questions = QuizQuestionSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Quiz
+        fields = [
+            'id',
+            'deck',
+            'total_questions',
+            'created_at',
+            'completed_at',
+            'questions',
+        ]
+        read_only_fields = [
+            'id',
+            'total_questions',
+            'created_at',
+            'completed_at',
+            'questions',
+        ]       

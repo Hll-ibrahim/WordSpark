@@ -300,9 +300,14 @@ class Quiz(models.Model):
     )
 
     total_questions = models.PositiveIntegerField()
+    
+    created_at = models.DateTimeField(
+        auto_now_add=True
+    )
 
     completed_at = models.DateTimeField(
-        auto_now_add=True
+        null=True,
+        blank=True
     )
 
     def __str__(self):
@@ -310,7 +315,13 @@ class Quiz(models.Model):
 
 
 class QuizQuestion(models.Model):
-
+    
+    quiz = models.ForeignKey(
+        Quiz,
+        on_delete=models.CASCADE,
+        related_name='questions'
+    )
+    
     card = models.ForeignKey(
         Card,
         on_delete=models.CASCADE,
@@ -354,6 +365,13 @@ class QuizAnswer(models.Model):
     answered_at = models.DateTimeField(
         auto_now_add=True
     )
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['quiz', 'question'],
+                name='unique_quiz_question_answer'
+            )
+        ]
 
     def __str__(self):
         return (

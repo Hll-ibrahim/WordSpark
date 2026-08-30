@@ -4,6 +4,7 @@ from .views import (
     DeckViewSet,
     CardViewSet,
     FavoriteDeckViewSet,
+    QuizViewSet,
 )
 
 router = DefaultRouter()
@@ -31,5 +32,10 @@ router.register(
     FavoriteDeckViewSet,
     basename='favorite-deck'
 )
+router.register(
+    r'quizzes',
+    QuizViewSet,
+    basename='quiz'
+)
 
-urlpatterns = router.urls
+urlpatterns = router.urls 

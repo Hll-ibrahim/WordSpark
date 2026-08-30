@@ -1,4 +1,3 @@
-
 import secrets
 from datetime import timedelta
 from django.db import models
@@ -14,7 +13,9 @@ from django.contrib.auth.decorators import login_required
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated, IsAdminUser
+import random
+import re
+from rest_framework.permissions import IsAuthenticated,IsAdminUser
 from .permissions import IsOwnerOrReadOnly, IsDeckOwner
 from .models import (
     Category,
@@ -25,6 +26,10 @@ from .models import (
     UserCardProgress,
     EmailVerification, 
     User,
+    Quiz,
+    QuizQuestion,
+    QuizAnswer,
+    LearningActivity,
 )
 from .serializers import (
     CategorySerializer,
@@ -33,6 +38,7 @@ from .serializers import (
     CardSerializer,
     CardSummarySerializer,
     FavoriteDeckSerializer,
+    QuizSerializer,
 )
 from rest_framework.mixins import (
     CreateModelMixin,
@@ -44,7 +50,7 @@ from .forms import (
     LoginForm,
     RegisterForm,
 )
-from django.db.models import Count, Exists, OuterRef, Q, F
+from django.db.models import Count, Exists, OuterRef, Q
 from rest_framework.exceptions import PermissionDenied
 
 
@@ -513,4 +519,325 @@ def create_card_view(request, deck_id=None):
         'deck': deck,
         'cards': cards
     }
-    return render(request, 'create_card.html', context)
+    return render(request, 'create_card.html', context)   
+class QuizViewSet(viewsets.ModelViewSet):
+    serializer_class = QuizSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return Quiz.objects.filter(
+            user=self.request.user
+        ).select_related(
+            'deck'
+        ).prefetch_related(
+            'questions'
+        )
+
+    @action(detail=False, methods=['post'], url_path='start-quiz')
+    def start_quiz(self, request):
+        deck_id = request.data.get('deck_id')
+        requested_count = request.data.get('question_count', 10)
+
+        if not deck_id:
+            return Response(
+                {'detail': 'deck_id is required.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        try:
+            requested_count = int(requested_count)
+        except (TypeError, ValueError):
+            return Response(
+                {'detail': 'question_count must be an integer.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if requested_count <= 0:
+            return Response(
+                {'detail': 'question_count must be greater than 0.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        try:
+            deck = Deck.objects.get(
+                models.Q(visibility='public') |
+                models.Q(creator=request.user),
+                id=deck_id
+            )
+        except Deck.DoesNotExist:
+            return Response(
+                {'detail': 'Deck not found.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        cards = list(deck.cards.all())
+
+        if not cards:
+            return Response(
+                {'detail': 'This deck has no cards.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        sample_size = min(requested_count, len(cards))
+        selected_cards = random.sample(cards, sample_size)
+
+        quiz = Quiz.objects.create(
+            user=request.user,
+            deck=deck,
+            total_questions=sample_size
+        )
+
+        for card in selected_cards:
+
+   
+            question_text = (
+                f"{card.front} kelimesinin "
+                f"Türkçe karşılığı nedir?"
+            )
+            correct_answer = card.back
+
+            if (
+                card.example_sentence
+                and re.search(
+                    rf'\b{re.escape(card.front)}\b',
+                    card.example_sentence,
+                    re.IGNORECASE
+                )
+            ):
+                question_text = re.sub(
+                    rf'\b{re.escape(card.front)}\b',
+                    '_______',
+                    card.example_sentence,
+                    count=1,
+                    flags=re.IGNORECASE
+                )
+
+                correct_answer = card.front
+
+                options = [correct_answer]
+
+                other_cards = [
+                    other_card
+                    for other_card in cards
+                    if other_card.id != card.id
+                ]
+
+                random.shuffle(other_cards)
+
+                for other_card in other_cards:
+                    if other_card.front not in options:
+                        options.append(other_card.front)
+
+                    if len(options) == 4:
+                        break
+
+            else:
+        
+                options = [correct_answer]
+
+                other_cards = [
+                    other_card
+                    for other_card in cards
+                    if other_card.id != card.id
+                ]
+
+                random.shuffle(other_cards)
+
+                for other_card in other_cards:
+                    if other_card.back not in options:
+                        options.append(other_card.back)
+
+                    if len(options) == 4:
+                        break
+
+            random.shuffle(options)
+
+            QuizQuestion.objects.create(
+                quiz=quiz,
+                card=card,
+                question_text=question_text,
+                correct_answer=correct_answer,
+                options=options
+            )
+            
+        return Response(
+            QuizSerializer(quiz).data,
+            status=status.HTTP_201_CREATED
+        )
+        
+    @action(
+        detail=True,
+        methods=['post'],
+        url_path='answer'
+    )
+    def answer(self, request, pk=None):
+        quiz = self.get_object()
+
+        question_id = request.data.get('question_id')
+        user_answer = request.data.get('user_answer')
+
+        if not question_id or user_answer is None:
+            return Response(
+                {
+                    'detail': 'question_id and user_answer are required.'
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        try:
+            question = quiz.questions.get(id=question_id)
+        except QuizQuestion.DoesNotExist:
+            return Response(
+                {'detail': 'Question not found in this quiz.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        if QuizAnswer.objects.filter(
+            quiz=quiz,
+            question=question
+        ).exists():
+            return Response(
+                {'detail': 'This question has already been answered.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        is_correct = (
+            user_answer.strip().lower()
+            == question.correct_answer.strip().lower()
+        )
+
+        answer = QuizAnswer.objects.create(
+            quiz=quiz,
+            question=question,
+            user_answer=user_answer,
+            is_correct=is_correct
+        )
+
+        return Response(
+            {
+                'question_id': question.id,
+                'user_answer': user_answer,
+                'correct_answer': question.correct_answer,
+                'is_correct': is_correct,
+                'answer_id': answer.id,
+            },
+            status=status.HTTP_201_CREATED
+        )
+        
+    @action(
+        detail=True,
+        methods=['post'],
+        url_path='complete'
+    )
+    def complete(self, request, pk=None):
+        quiz = self.get_object()
+
+        if quiz.completed_at is not None:
+            return Response(
+                {'detail': 'Quiz is already completed.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        answered_count = QuizAnswer.objects.filter(
+            quiz=quiz
+        ).count()
+
+        if answered_count < quiz.total_questions:
+            return Response(
+                {
+                    'detail': 'All questions must be answered before completing the quiz.',
+                    'answered_count': answered_count,
+                    'total_questions': quiz.total_questions,
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        correct_count = QuizAnswer.objects.filter(
+            quiz=quiz,
+            is_correct=True
+        ).count()
+
+        total_questions = quiz.total_questions
+
+        wrong_count = total_questions - correct_count
+
+        success_rate = (
+            (correct_count / total_questions) * 100
+            if total_questions > 0
+            else 0
+        )
+        completion_time = timezone.now()
+        previous_quiz = Quiz.objects.filter(
+            user=request.user,
+            deck=quiz.deck,
+            completed_at__isnull=False,
+            completed_at__lt=completion_time
+        ).order_by('-completed_at').first()
+
+        previous_score = None
+        previous_correct_count = None
+        previous_total_questions = None
+        improvement = None
+
+        if previous_quiz:
+            previous_correct_count = QuizAnswer.objects.filter(
+                quiz=previous_quiz,
+                is_correct=True
+            ).count()
+
+            previous_total_questions = previous_quiz.total_questions
+
+            previous_score = (
+                (previous_correct_count / previous_total_questions) * 100
+                if previous_total_questions > 0
+                else 0
+            )
+
+            if success_rate > previous_score:
+                improvement = 'Geliştirildi'
+            elif success_rate < previous_score:
+                improvement = 'Geriledi'
+            else:
+                improvement = 'Aynı'
+
+        quiz.completed_at = completion_time
+
+        quiz.save(
+            update_fields=['completed_at']
+        )
+
+        LearningActivity.objects.create(
+            user=request.user,
+            activity_type='quiz_completed',
+            deck=quiz.deck,
+            details={
+                'quiz_id': quiz.id,
+                'total_questions': total_questions,
+                'correct_count': correct_count,
+                'wrong_count': wrong_count,
+                'success_rate': round(success_rate, 2),
+            }
+        )
+
+        return Response(
+            {
+                'quiz_id': quiz.id,
+                'total_questions': total_questions,
+                'correct_count': correct_count,
+                'wrong_count': wrong_count,
+                'success_rate': round(success_rate, 2),
+                'completed_at': quiz.completed_at,
+
+                'previous_quiz': {
+                    'score': round(previous_score, 2)
+                    if previous_score is not None else None,
+                    'correct_count': previous_correct_count,
+                    'total_questions': previous_total_questions,
+                }
+                if previous_quiz else None,
+
+                'improvement': improvement,
+            },
+            status=status.HTTP_200_OK
+        )
+
