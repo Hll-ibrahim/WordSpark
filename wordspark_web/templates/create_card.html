@@ -5,7 +5,7 @@
 <div class="container-xxl flex-grow-1 container-p-y">
   
   <div class="mb-4">
-    <h3 class="fw-bold text-dark mb-1">Kartlar (Temel İngilizce)</h3>
+    <h3 class="fw-bold text-dark mb-1">Kartlar ({{ deck.title|default:"Desteye Yeni Kart Ekle" }})</h3>
     <p class="text-muted mb-4">Bu desteye yeni kelimeler ve anlamlarını ekleyin.</p>
   </div>
 
@@ -24,66 +24,62 @@
     </div>
   </div>
 
-  <!-- YENİ KART FORMU (Tüm Alanlar Alt Alta) -->
-  <div class="card shadow-none border mb-4" style="border-radius: 16px;">
-    <div class="card-body p-4">
-      <h6 class="fw-bold mb-4">Yeni Kart</h6>
-      
-      <div class="row align-items-center">
+  <form method="POST">
+    {% csrf_token %}
+    <div class="card shadow-none border mb-4" style="border-radius: 16px;">
+      <div class="card-body p-4">
+        <h6 class="fw-bold mb-4">Yeni Kart</h6>
         
-        <!-- Sol Taraf: Tamamı Alt Alta Geniş Inputlar -->
-        <div class="col-12 col-md-9">
+        <div class="row align-items-center">
           
-          <div class="mb-3">
-            <label class="text-muted small mb-1">Ön Yüz</label>
-            <input type="text" class="form-control bg-light border-0 py-2" placeholder="İngilizce kelime..." style="border-radius: 12px;">
+          <div class="col-12 col-md-9">
+            
+            <div class="mb-3">
+              <label class="text-muted small mb-1">Ön Yüz</label>
+              <input type="text" name="front" class="form-control bg-light border-0 py-2" placeholder="İngilizce kelime..." style="border-radius: 12px;" required>
+            </div>
+            
+            <div class="mb-3">
+              <label class="text-muted small mb-1">Arka Yüz</label>
+              <input type="text" name="back" class="form-control bg-light border-0 py-2" placeholder="Türkçe anlamı..." style="border-radius: 12px;" required>
+            </div>
+            
+            <div class="mb-3">
+              <label class="text-muted small mb-1">Örnek Cümle (Opsiyonel)</label>
+              <input type="text" name="example" class="form-control bg-light border-0 py-2" placeholder="Örn: John and I project the work." style="border-radius: 12px;">
+            </div>
+
+            <div class="mb-3">
+              <label class="text-muted small mb-1">Etiket</label>
+              <input type="text" name="tag" class="form-control bg-light border-0 py-2" placeholder="Örn: Meyve, Fiil..." style="border-radius: 12px;">
+            </div>
+
           </div>
           
-          <div class="mb-3">
-            <label class="text-muted small mb-1">Arka Yüz</label>
-            <input type="text" class="form-control bg-light border-0 py-2" placeholder="Türkçe anlamı..." style="border-radius: 12px;">
-          </div>
-          
-          <div class="mb-3">
-            <label class="text-muted small mb-1">Örnek Cümle (Opsiyonel)</label>
-            <input type="text" class="form-control bg-light border-0 py-2" placeholder="Örn: John and I project the work." style="border-radius: 12px;">
+          <div class="col-12 col-md-3 text-center text-md-end mt-4 mt-md-0">
+            <button type="submit" class="btn fw-bold text-dark fs-5 bg-transparent border-0 px-0">
+              + Kart Ekle
+            </button>
           </div>
 
-          <div class="mb-3">
-            <label class="text-muted small mb-1">Etiket</label>
-            <input type="text" class="form-control bg-light border-0 py-2" placeholder="Örn: Meyve, Fiil..." style="border-radius: 12px;">
-          </div>
-
-        </div>
-        
-        <!-- Sağ Taraf: Kart Ekle Butonu -->
-        <div class="col-12 col-md-3 text-center text-md-end mt-4 mt-md-0">
-          <button type="button" class="btn fw-bold text-dark fs-5 bg-transparent border-0 px-0">
-            + Kart Ekle
-          </button>
         </div>
 
       </div>
-
     </div>
-  </div>
+  </form>
 
   <div class="card shadow-none border" style="border-radius: 16px;">
     <div class="card-body p-4">
-      <h6 class="fw-bold mb-4">Eklenen Kartlar (9)</h6>
+      <h6 class="fw-bold mb-4">Eklenen Kartlar ({{ cards|length }})</h6>
       
+      {% for card in cards %}
       <div class="row mb-3 border-bottom pb-2">
-        <div class="col-6 text-dark fs-5">Hello</div>
-        <div class="col-6 text-dark fs-5">Merhaba</div>
+        <div class="col-6 text-dark fs-5">{{ card.front }}</div>
+        <div class="col-6 text-dark fs-5">{{ card.back }}</div>
       </div>
-      <div class="row mb-3 border-bottom pb-2">
-        <div class="col-6 text-dark fs-5">Beautiful</div>
-        <div class="col-6 text-dark fs-5">Güzel</div>
-      </div>
-      <div class="row mb-3">
-        <div class="col-6 text-dark fs-5">Journey</div>
-        <div class="col-6 text-dark fs-5">Yolculuk</div>
-      </div>
+      {% empty %}
+      <p class="text-muted">Henüz bu deste için kart eklenmemiş.</p>
+      {% endfor %}
       
     </div>
   </div>

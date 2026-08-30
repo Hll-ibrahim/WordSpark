@@ -7,53 +7,44 @@
   <div class="mb-4">
     <h3 class="fw-bold mb-1 text-dark">Benim Desteler</h3>
     <p class="text-muted mb-3">Oluşturduğun ve kaydettiğin desteler burada.</p>
-    <button type="button" class="btn btn-light border rounded-pill px-4 py-2 fw-bold text-dark">
+    <a href="{% url 'create_deck' %}" class="btn btn-light border rounded-pill px-4 py-2 fw-bold text-dark text-decoration-none">
       Yeni Deste Ekle +
-    </button>
+    </a>
   </div>
 
   <div class="row">
     <div class="col-12 col-lg-9">
       
-      <div class="card shadow-none border mb-3">
+      {% for deck in decks %}
+      <div class="card shadow-none border mb-3" style="border-radius: 16px;">
         <div class="card-body d-flex justify-content-between align-items-center p-3">
           <div class="d-flex align-items-center">
             <div class="me-3">
               <i class="bx bx-book fs-3 text-dark"></i>
             </div>
             <div>
-              <h5 class="mb-0 fw-bold text-dark">Temel İngilizce</h5>
-              <small class="text-muted">250 Kart &bull; Başlangıç</small>
+              <h5 class="mb-0 fw-bold text-dark">{{ deck.title }}</h5>
+              <small class="text-muted">{{ deck.cards.count|default:0 }} Kart &bull; {{ deck.get_difficulty_level_display|default:"Başlangıç" }}</small>
             </div>
           </div>
           <div class="d-flex align-items-center">
             <i class="bx bxs-heart fs-4 text-dark me-4" style="cursor: pointer;"></i>
-            <a href="#" class="btn btn-secondary rounded-pill btn-sm px-4 py-2">
-              Güncelle &rarr;
+            <a href="{% url 'create_card_with_id' deck.id %}" class="btn btn-secondary rounded-pill btn-sm px-4 py-2 text-decoration-none">
+              Kart Ekle &rarr;
             </a>
           </div>
         </div>
       </div>
-
-      <div class="card shadow-none border mb-3">
-        <div class="card-body d-flex justify-content-between align-items-center p-3">
-          <div class="d-flex align-items-center">
-            <div class="me-3">
-              <i class="bx bx-book fs-3 text-dark"></i>
-            </div>
-            <div>
-              <h5 class="mb-0 fw-bold text-dark">Meyve ve Sebze Kelimeler</h5>
-              <small class="text-muted">150 Kart &bull; Başlangıç</small>
-            </div>
-          </div>
-          <div class="d-flex align-items-center">
-            <i class="bx bx-heart fs-4 text-dark me-4" style="cursor: pointer;"></i>
-            <a href="#" class="btn btn-secondary rounded-pill btn-sm px-4 py-2">
-              Güncelle &rarr;
-            </a>
-          </div>
+      {% empty %}
+      <div class="card shadow-none border mb-3 p-4 text-center" style="border-radius: 16px;">
+        <p class="text-muted mb-3">Henüz hiç deste oluşturmadınız.</p>
+        <div>
+          <a href="{% url 'create_deck' %}" class="btn btn-dark rounded-pill px-4 py-2">
+            İlk Desteni Oluştur +
+          </a>
         </div>
       </div>
+      {% endfor %}
 
     </div>
   </div>

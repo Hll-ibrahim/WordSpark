@@ -1,16 +1,5 @@
 {% load static %}
 <!DOCTYPE html>
-
-<!-- =========================================================
-* Sneat - Bootstrap 5 HTML Admin Template - Pro | v1.0.0
-==============================================================
-* Product Page: https://themeselection.com/products/sneat-bootstrap-html-admin-template/
-* Created by: ThemeSelection
-* License: You must have a valid license purchased in order to legally use the theme for your project.
-* Copyright ThemeSelection (https://themeselection.com)
-=========================================================
- -->
-<!-- beautify ignore:start -->
 <html
   lang="en"
   class="light-style"
@@ -30,10 +19,8 @@
 
     <meta name="description" content="" />
 
-    <!-- Favicon -->
     <link rel="icon" type="image/x-icon" href="{% static 'assets/img/favicon/favicon.ico' %}" />
 
-    <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -41,34 +28,26 @@
       rel="stylesheet"
     />
 
-    <!-- Icons. Uncomment required icon fonts -->
     <link rel="stylesheet" href="{% static 'assets/vendor/fonts/boxicons.css' %}" />
 
-    <!-- Core CSS -->
     <link rel="stylesheet" href="{% static 'assets/vendor/css/core.css' %}" class="template-customizer-core-css" />
     <link rel="stylesheet" href="{% static 'assets/vendor/css/theme-default.css' %}" class="template-customizer-theme-css" />
     <link rel="stylesheet" href="{% static 'assets/css/demo.css' %}" />
 
-    <!-- Vendors CSS -->
     <link rel="stylesheet" href="{% static 'assets/vendor/libs/perfect-scrollbar/perfect-scrollbar.css' %}" />
 
-    <!-- Helpers -->
     <script src="{% static 'assets/vendor/js/helpers.js' %}"></script>
 
-    <!--! Template customizer & Theme config files MUST be included after core stylesheets and helpers.js in the <head> section -->
-    <!--? Config:  Mandatory theme config file contain global vars & default theme options, Set your preferred theme option in this file.  -->
     <script src="{% static 'assets/js/config.js' %}"></script>
   </head>
 
   <body>
-    <!-- Layout wrapper -->
     <div class="layout-wrapper layout-content-navbar">
       <div class="layout-container">
         
-        <!-- Sol Menü (Sidebar) -->
         <aside id="layout-menu" class="layout-menu menu-vertical menu bg-menu-theme">
           <div class="app-brand demo">
-            <a href="/" class="app-brand-link">
+            <a href="{% url 'dashboard' %}" class="app-brand-link">
               <span class="app-brand-text demo menu-text fw-bolder ms-2" style="text-transform: capitalize;">WordSpark</span>
             </a>
             <a href="javascript:void(0);" class="layout-menu-toggle menu-link text-large ms-auto d-block d-xl-none">
@@ -78,26 +57,29 @@
 
           <div class="menu-inner-shadow"></div>
 
-          <!-- Figma Tasarımına Uygun Menü Öğeleri -->
           <ul class="menu-inner py-1">
             
-            <!-- Ana Sayfa -->
-            <li class="menu-item active">
-              <a href="/" class="menu-link">
+            <li class="menu-item {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
+              <a href="{% url 'dashboard' %}" class="menu-link">
                 <i class="menu-icon tf-icons bx bx-home-circle"></i>
                 <div>Ana Sayfa</div>
               </a>
             </li>
             
-            <!-- Öğren -->
-            <li class="menu-item">
-              <a href="javascript:void(0);" class="menu-link">
+            <li class="menu-item {% if request.resolver_match.url_name == 'learn' %}active{% endif %}">
+              <a href="{% url 'learn' %}" class="menu-link">
                 <i class="menu-icon tf-icons bx bx-list-ul"></i>
                 <div>Öğren</div>
               </a>
             </li>
+
+            <li class="menu-item {% if request.resolver_match.url_name == 'my_decks' or request.resolver_match.url_name == 'create_deck' or request.resolver_match.url_name == 'create_card' or request.resolver_match.url_name == 'create_card_with_id' %}active{% endif %}">
+              <a href="{% url 'my_decks' %}" class="menu-link">
+                <i class="menu-icon tf-icons bx bx-book-open"></i>
+                <div>Destelerim</div>
+              </a>
+            </li>
             
-            <!-- Favoriler -->
             <li class="menu-item">
               <a href="javascript:void(0);" class="menu-link">
                 <i class="menu-icon tf-icons bx bx-heart"></i>
@@ -105,7 +87,6 @@
               </a>
             </li>
             
-            <!-- İlerleme -->
             <li class="menu-item">
               <a href="javascript:void(0);" class="menu-link">
                 <i class="menu-icon tf-icons bx bx-bar-chart-alt-2"></i>
@@ -113,7 +94,6 @@
               </a>
             </li>
             
-            <!-- Profil -->
             <li class="menu-item">
               <a href="javascript:void(0);" class="menu-link">
                 <i class="menu-icon tf-icons bx bx-user"></i>
@@ -121,7 +101,6 @@
               </a>
             </li>
             
-            <!-- Ayarlar -->
             <li class="menu-item">
               <a href="javascript:void(0);" class="menu-link">
                 <i class="menu-icon tf-icons bx bx-cog"></i>
@@ -131,12 +110,9 @@
 
           </ul>
         </aside>
-        <!-- / Sol Menü (Sidebar) -->
 
-        <!-- Layout container -->
         <div class="layout-page">
           
-          <!-- Üst Bar (Navbar) -->
           <nav class="layout-navbar container-xxl navbar navbar-expand-xl navbar-detached align-items-center bg-navbar-theme" id="layout-navbar">
             <div class="layout-menu-toggle navbar-nav align-items-xl-center me-3 me-xl-0 d-xl-none">
               <a class="nav-item nav-link px-0 me-xl-4" href="javascript:void(0)">
@@ -145,7 +121,6 @@
             </div>
 
             <div class="navbar-nav-right d-flex align-items-center" id="navbar-collapse">
-              <!-- Arama Çubuğu Yeri (İleride Eklenebilir) -->
               <div class="navbar-nav align-items-center">
                 <div class="nav-item d-flex align-items-center">
                   <i class="bx bx-search fs-4 lh-0"></i>
@@ -182,45 +157,32 @@
       </ul>
             </div>
           </nav>
-          <!-- / Üst Bar (Navbar) -->
 
-          <!-- Content wrapper -->
           <div class="content-wrapper">
             
-            <!-- İçerik Alanı (Dashboard buraya gelecek) -->
             <div class="container-xxl flex-grow-1 container-p-y">
               {% block content %}
               
               {% endblock content %}
             </div>
-            <!-- / İçerik Alanı -->
 
             <div class="content-backdrop fade"></div>
           </div>
-          <!-- Content wrapper -->
         </div>
-        <!-- / Layout page -->
       </div>
 
-      <!-- Overlay -->
       <div class="layout-overlay layout-menu-toggle"></div>
     </div>
-    <!-- / Layout wrapper -->
 
-    <!-- Core JS -->
-    <!-- build:js assets/vendor/js/core.js -->
     <script src="{% static 'assets/vendor/libs/jquery/jquery.js' %}"></script>
     <script src="{% static 'assets/vendor/libs/popper/popper.js' %}"></script>
     <script src="{% static 'assets/vendor/js/bootstrap.js' %}"></script>
     <script src="{% static 'assets/vendor/libs/perfect-scrollbar/perfect-scrollbar.js' %}"></script>
 
     <script src="{% static 'assets/vendor/js/menu.js' %}"></script>
-    <!-- endbuild -->
 
-    <!-- Main JS -->
     <script src="{% static 'assets/js/main.js' %}"></script>
 
-    <!-- Place this tag in your head or just before your close body tag. -->
     <script async defer src="https://buttons.github.io/buttons.js"></script>
   </body>
 </html>

@@ -20,7 +20,7 @@ from .views import (
 
 urlpatterns = [
     
-    path('', dashboard_view, name='home'), 
+    path('', dashboard_view, name='dashboard'), 
     path('login/', UserLoginView.as_view(), name='login'),
     path('register/', RegisterView.as_view(), name='register'),
     path('verify-email/', VerifyEmailView.as_view(), name='verify_email'),
@@ -37,4 +37,5 @@ urlpatterns = [
     path('quiz/question/', quiz_question_view, name='quiz_question'),
     path('quiz/summary/', quiz_summary_view, name='quiz_summary'),
     path('deck/card/create/', create_card_view, name='create_card'),
+    path('deck/card/create/<int:deck_id>/', create_card_view, name='create_card_with_id'),
 ]
