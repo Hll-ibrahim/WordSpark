@@ -1,6 +1,6 @@
 import secrets
 from datetime import timedelta
-
+from django.db import models
 from django.contrib import messages
 from django.contrib.auth.views import LoginView, LogoutView
 from django.core.mail import send_mail
@@ -11,6 +11,34 @@ from django.views.generic import CreateView, FormView
 from django.urls import reverse_lazy
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render
+from rest_framework import viewsets, status
+from rest_framework.decorators import action
+from rest_framework.response import Response
+from rest_framework.permissions import IsAuthenticated,IsAdminUser
+from .permissions import IsOwnerOrReadOnly, IsDeckOwner
+from .models import (
+    Category,
+    Deck,
+    Card,
+    FavoriteDeck,
+    FavoriteCard,
+    UserCardProgress,
+    
+)
+from .serializers import (
+    CategorySerializer,
+    DeckListSerializer,
+    DeckDetailSerializer,
+    CardSerializer,
+    CardSummarySerializer,
+    FavoriteDeckSerializer,
+    
+)
+from rest_framework.mixins import (
+    CreateModelMixin,
+    DestroyModelMixin,
+    ListModelMixin,
+)
 
 from .forms import (
     EmailVerificationForm,
@@ -18,6 +46,8 @@ from .forms import (
     RegisterForm,
 )
 from .models import EmailVerification, User
+from django.db.models import Count, Exists, OuterRef, Q, F
+from rest_framework.exceptions import PermissionDenied
 
 
 @login_required
@@ -199,3 +229,264 @@ class ResendVerificationCodeView(View):
 
 class UserLogoutView(LogoutView):
     next_page = reverse_lazy('login')
+    
+
+class CategoryViewSet(viewsets.ModelViewSet):
+    queryset = Category.objects.all()
+    serializer_class = CategorySerializer
+
+    def get_permissions(self):
+        if self.action in ['list', 'retrieve']:
+            permission_classes = [IsAuthenticated]
+        else:
+            permission_classes = [IsAdminUser]
+
+        return [permission() for permission in permission_classes]
+    
+class DeckViewSet(viewsets.ModelViewSet):
+    permission_classes = [IsAuthenticated, IsOwnerOrReadOnly]
+
+    def get_serializer_class(self):
+        if self.action == 'retrieve':
+            return DeckDetailSerializer
+
+        return DeckListSerializer
+
+    filterset_fields = [
+        'category',
+        'difficulty_level',
+        'visibility',
+        'creator',
+    ]
+
+    search_fields = [
+        'title',
+        'description',
+    ]
+
+    def get_queryset(self):
+        user = self.request.user
+
+        favorite_subquery = FavoriteDeck.objects.filter(
+            user=user,
+            deck=OuterRef('pk')
+        )
+
+        return Deck.objects.filter(
+            models.Q(visibility='public') |
+            models.Q(creator=user)
+        ).select_related(
+            'category',
+            'creator'
+        ).annotate(
+            card_count=Count('cards', distinct=True),
+            is_favorited=Exists(favorite_subquery)
+        )
+
+    def perform_create(self, serializer):
+        serializer.save(creator=self.request.user)
+        
+    @action(
+        detail=True,
+        methods=['get'],
+        url_path='summary'
+    )
+    def summary(self, request, pk=None):
+        deck = self.get_object()
+
+        known_card_ids = UserCardProgress.objects.filter(
+            user=request.user,
+            card__deck=deck,
+            repetition_level__gt=0
+        ).values_list(
+            'card_id',
+            flat=True
+        )
+
+        known_cards = list(
+            deck.cards.filter(
+                id__in=known_card_ids
+            )
+        )
+
+        unknown_cards = list(
+            deck.cards.exclude(
+                id__in=known_card_ids
+            )
+        )
+
+        return Response({
+            'deck_id': deck.id,
+            'deck_title': deck.title,
+            'total_cards': len(known_cards) + len(unknown_cards),
+
+            'known_count': len(known_cards),
+            'unknown_count': len(unknown_cards),
+
+            'known_cards': CardSummarySerializer(
+                known_cards,
+                many=True
+            ).data,
+
+            'unknown_cards': CardSummarySerializer(
+                unknown_cards,
+                many=True
+            ).data,
+        })
+        
+        
+class CardViewSet(viewsets.ModelViewSet):
+    serializer_class = CardSerializer
+
+    filterset_fields = [
+        'deck',
+    ]
+
+    def get_permissions(self):
+        if self.action in ['review', 'favorite']:
+            permission_classes = [IsAuthenticated]
+        else:
+            permission_classes = [IsAuthenticated, IsDeckOwner]
+
+        return [permission() for permission in permission_classes]
+
+    def get_queryset(self):
+        user = self.request.user
+
+        favorite_subquery = FavoriteCard.objects.filter(
+            user=user,
+            card=OuterRef('pk')
+        )
+
+        return Card.objects.filter(
+            models.Q(deck__visibility='public') |
+            models.Q(deck__creator=user)
+        ).select_related(
+            'deck'
+        ).annotate(
+            is_favorited=Exists(favorite_subquery)
+        )
+
+    def perform_create(self, serializer):
+        deck = serializer.validated_data.get('deck')
+
+        if deck is None or deck.creator_id != self.request.user.id:
+            raise PermissionDenied(
+                'You can only add cards to your own decks.'
+            )
+
+        serializer.save()
+    
+    @action(
+        detail=True,
+        methods=['post'],
+        url_path='review'
+    )
+    def review(self, request, pk=None):
+        card = self.get_object()
+
+        is_known = request.data.get('is_known')
+
+        if not isinstance(is_known, bool):
+            return Response(
+                {
+                    'detail': 'is_known must be a boolean.'
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        progress, created = UserCardProgress.objects.get_or_create(
+            user=request.user,
+            card=card
+        )
+
+        now = timezone.now()
+
+        progress.repetition_count += 1
+        progress.last_studied_at = now
+
+        if is_known:
+            progress.repetition_level = min(
+                progress.repetition_level + 1,
+                4
+            )
+
+            intervals = {
+                1: 1,
+                2: 3,
+                3: 7,
+                4: 30,
+            }
+
+            days = intervals[progress.repetition_level]
+
+            progress.next_review_at = now + timedelta(days=days)
+
+        else:
+            progress.repetition_level = 0
+            progress.next_review_at = now
+
+        progress.save()
+
+        return Response(
+            {
+                'card_id': card.id,
+                'is_known': is_known,
+                'repetition_level': progress.repetition_level,
+                'repetition_count': progress.repetition_count,
+                'next_review_at': progress.next_review_at,
+                'last_studied_at': progress.last_studied_at,
+            },
+            status=status.HTTP_200_OK
+        )
+
+    @action(
+        detail=True,
+        methods=['post'],
+        url_path='favorite'
+    )
+    def favorite(self, request, pk=None):
+        card = self.get_object()
+
+        favorite = FavoriteCard.objects.filter(
+            user=request.user,
+            card=card
+        )
+
+        if favorite.exists():
+            favorite.delete()
+            is_favorited = False
+        else:
+            FavoriteCard.objects.create(
+                user=request.user,
+                card=card
+            )
+            is_favorited = True
+
+        return Response(
+            {
+                'card_id': card.id,
+                'is_favorited': is_favorited,
+            },
+            status=status.HTTP_200_OK
+        )
+        
+
+class FavoriteDeckViewSet(
+    ListModelMixin,
+    CreateModelMixin,
+    DestroyModelMixin,
+    viewsets.GenericViewSet,
+):
+    serializer_class = FavoriteDeckSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return FavoriteDeck.objects.filter(
+            user=self.request.user
+        ).select_related('deck')
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
+        
+
