@@ -1,41 +1,134 @@
-{% extends 'base.html' %}
+{% extends "base.html" %}
+{% load static %}
 
 {% block content %}
-<div class="row mb-4">
-  <div class="col-12">
-    <h4 class="fw-bold mb-1 text-dark">Merhaba, {{ kullanici_adi }} 👋</h4>
-    <p class="text-muted">Öğrenmeye kaldığın yerden devam et.</p>
-  </div>
-</div>
-
-<div class="row">
+<div class="container-xxl flex-grow-1 container-p-y">
   
-  <div class="col-lg-4 col-md-4 col-12 mb-4">
-    <div class="card h-100">
-      <div class="card-body">
-        <h2 class="card-title mb-2 fw-bolder text-dark">{{ tamamlanan_deste }}</h2>
-        <span class="d-block mb-1 text-muted">Tamamlanan Desteler</span>
+  <div class="mb-4">
+    <h3 class="fw-bold text-dark mb-1">Merhaba, Dilara 👋</h3>
+    <p class="text-muted mb-0">Öğrenmeye kaldığın yerden devam et.</p>
+  </div>
+
+  <div class="row mb-5">
+    <div class="col-12 col-md-4 mb-3 mb-md-0">
+      <div class="card shadow-none border h-100 p-4">
+        <h1 class="display-5 fw-bold text-dark mb-2">4</h1>
+        <p class="text-muted mb-0">Tamamlanan Desteler</p>
+      </div>
+    </div>
+    <div class="col-12 col-md-4 mb-3 mb-md-0">
+      <div class="card shadow-none border h-100 p-4">
+        <h1 class="display-5 fw-bold text-dark mb-2">327</h1>
+        <p class="text-muted mb-0">Öğrenilen Kartlar</p>
+      </div>
+    </div>
+    <div class="col-12 col-md-4">
+      <div class="card shadow-none border h-100 p-4">
+        <h1 class="display-5 fw-bold text-dark mb-2">%86.5</h1>
+        <p class="text-muted mb-0">Ortalama Quiz Başarısı</p>
       </div>
     </div>
   </div>
 
-  <div class="col-lg-4 col-md-4 col-12 mb-4">
-    <div class="card h-100">
-      <div class="card-body">
-        <h2 class="card-title mb-2 fw-bolder text-dark">{{ ogrenilen_kart }}</h2>
-        <span class="d-block mb-1 text-muted">Öğrenilen Kartlar</span>
+  <div class="card shadow-none border mb-5" id="continueLearningCard">
+    <div class="card-body p-4">
+      <p class="text-muted small mb-2">Kaldığın Yerden Devam Et</p>
+      <h3 class="fw-bold text-dark mb-2">Temel İngilizce</h3>
+      <p class="text-muted small mb-4">Başlangıç Seviye &bull; 250 Kart</p>
+      
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <small class="fw-bold text-dark">%76 Tamamlandı</small>
+        <a href="#" class="text-dark fw-bold text-decoration-none small d-flex align-items-center">
+          Devam Et <i class="bx bx-right-arrow-alt ms-1 fs-5"></i>
+        </a>
+      </div>
+      <div class="progress" style="height: 6px;">
+        <div class="progress-bar bg-dark" role="progressbar" style="width: 76%" aria-valuenow="76" aria-valuemin="0" aria-valuemax="100"></div>
       </div>
     </div>
   </div>
 
-  <div class="col-lg-4 col-md-4 col-12 mb-4">
-    <div class="card h-100">
-      <div class="card-body">
-        <h2 class="card-title mb-2 fw-bolder text-dark">%{{ ortalama_basari }}</h2>
-        <span class="d-block mb-1 text-muted">Ortalama Quiz Başarısı</span>
+  <div class="mb-5">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h5 class="fw-bold text-dark mb-0">Popüler Desteler</h5>
+      <a href="#" class="text-dark fw-bold text-decoration-none small d-flex align-items-center">
+        Tümünü Gör <i class="bx bx-right-arrow-alt ms-1 fs-5"></i>
+      </a>
+    </div>
+    
+    <div class="row gx-3">
+      
+      <div class="col-12 col-md-4 mb-3 mb-md-0">
+        <div class="card shadow-none border h-100 p-3">
+          <div class="d-flex align-items-center mb-4 mt-2">
+            <i class="bx bx-book-open fs-2 text-dark me-3"></i>
+            <div>
+              <h6 class="fw-bold text-dark mb-1">Günlük konuşma</h6>
+              <small class="text-muted">50 Kart &bull; Başlangıç</small>
+            </div>
+          </div>
+          <button type="button" class="btn btn-light rounded-pill w-100 fw-bold border py-2">Başla</button>
+        </div>
       </div>
+
+      <div class="col-12 col-md-4 mb-3 mb-md-0">
+        <div class="card shadow-none border h-100 p-3">
+          <div class="d-flex align-items-center mb-4 mt-2">
+            <i class="bx bx-book-open fs-2 text-dark me-3"></i>
+            <div>
+              <h6 class="fw-bold text-dark mb-1">Türkçe Kelimeler</h6>
+              <small class="text-muted">250 Kart &bull; Başlangıç</small>
+            </div>
+          </div>
+          <button type="button" class="btn btn-light rounded-pill w-100 fw-bold border py-2">Başla</button>
+        </div>
+      </div>
+
+      <div class="col-12 col-md-4">
+        <div class="card shadow-none border h-100 p-3">
+          <div class="d-flex align-items-center mb-4 mt-2">
+            <i class="bx bx-briefcase fs-2 text-dark me-3"></i>
+            <div>
+              <h6 class="fw-bold text-dark mb-1">İş İngilizcesi</h6>
+              <small class="text-muted">250 Kart &bull; Başlangıç</small>
+            </div>
+          </div>
+          <button type="button" class="btn btn-light rounded-pill w-100 fw-bold border py-2">Başla</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card shadow-none border mb-4">
+    <div class="card-body p-4">
+      <h5 class="fw-bold text-dark mb-4">Son Aktiviteler</h5>
+      
+      <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+        <div class="d-flex align-items-center">
+          <i class="bx bxs-check-circle text-success fs-4 me-3"></i>
+          <span class="text-dark">Quiz tamamlandı (Temel İngilizce)</span>
+        </div>
+        <small class="text-muted">2 saat önce</small>
+      </div>
+
+      <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+        <div class="d-flex align-items-center">
+          <i class="bx bxs-bar-chart-alt-2 text-warning fs-4 me-3"></i>
+          <span class="text-dark">Quiz sonucu: %90 başarı</span>
+        </div>
+        <small class="text-muted">Dün</small>
+      </div>
+
+      <div class="d-flex justify-content-between align-items-center">
+        <div class="d-flex align-items-center">
+          <i class="bx bxs-book-bookmark text-dark fs-4 me-3"></i>
+          <span class="text-dark">25 yeni kart öğrendin.</span>
+        </div>
+        <small class="text-muted">3 gün önce</small>
+      </div>
+      
     </div>
   </div>
 
 </div>
-{% endblock content %}
+{% endblock %}

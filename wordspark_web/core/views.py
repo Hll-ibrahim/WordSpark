@@ -1,20 +1,20 @@
+
 import secrets
 from datetime import timedelta
 from django.db import models
 from django.contrib import messages
 from django.contrib.auth.views import LoginView, LogoutView
 from django.core.mail import send_mail
-from django.shortcuts import redirect
+from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views import View
 from django.views.generic import CreateView, FormView
 from django.urls import reverse_lazy
 from django.contrib.auth.decorators import login_required
-from django.shortcuts import render
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated,IsAdminUser
+from rest_framework.permissions import IsAuthenticated, IsAdminUser
 from .permissions import IsOwnerOrReadOnly, IsDeckOwner
 from .models import (
     Category,
@@ -23,7 +23,8 @@ from .models import (
     FavoriteDeck,
     FavoriteCard,
     UserCardProgress,
-    
+    EmailVerification, 
+    User,
 )
 from .serializers import (
     CategorySerializer,
@@ -32,57 +33,42 @@ from .serializers import (
     CardSerializer,
     CardSummarySerializer,
     FavoriteDeckSerializer,
-    
 )
 from rest_framework.mixins import (
     CreateModelMixin,
     DestroyModelMixin,
     ListModelMixin,
 )
-
 from .forms import (
     EmailVerificationForm,
     LoginForm,
     RegisterForm,
 )
-from .models import EmailVerification, User
 from django.db.models import Count, Exists, OuterRef, Q, F
 from rest_framework.exceptions import PermissionDenied
 
 
-@login_required
-def dashboard_view(request):
-    return render(request, 'dashboard.html')
-
-
 class RegisterView(CreateView):
-
     form_class = RegisterForm
     template_name = 'register.html'
 
     def dispatch(self, request, *args, **kwargs):
         if request.user.is_authenticated:
             return redirect('login')
-
         return super().dispatch(request, *args, **kwargs)
 
     def form_valid(self, form):
         user = form.save(commit=False)
         user.is_active = False
         user.save()
-
         now = timezone.now()
-
         code = f"{secrets.randbelow(1_000_000):06d}"
-
         EmailVerification.objects.create(
             user=user,
             code=code,
             expires_at=now + timedelta(minutes=5)
         )
-
         self.request.session['verification_user_id'] = user.id
-
         send_mail(
             subject='WordSpark Email Verification',
             message=(
@@ -93,41 +79,31 @@ class RegisterView(CreateView):
             recipient_list=[user.email],
             fail_silently=False,
         )
-
         messages.success(
             self.request,
             'A verification code has been sent to your email.'
         )
-
         return redirect('verify_email')
 
 
 class UserLoginView(LoginView):
-
     template_name = 'login.html'
     authentication_form = LoginForm
     redirect_authenticated_user = True
 
 
 class VerifyEmailView(FormView):
-
     form_class = EmailVerificationForm
     template_name = 'verify_email.html'
 
     def dispatch(self, request, *args, **kwargs):
         if not request.session.get('verification_user_id'):
             return redirect('register')
-
         return super().dispatch(request, *args, **kwargs)
 
     def form_valid(self, form):
-
-        user_id = self.request.session.get(
-            'verification_user_id'
-        )
-
+        user_id = self.request.session.get('verification_user_id')
         code = form.cleaned_data['code']
-
         verification = (
             EmailVerification.objects
             .filter(
@@ -139,7 +115,6 @@ class VerifyEmailView(FormView):
             .select_related('user')
             .first()
         )
-
         if verification is None:
             form.add_error(
                 'code',
@@ -148,34 +123,21 @@ class VerifyEmailView(FormView):
             return self.form_invalid(form)
 
         user = verification.user
-
         user.is_active = True
         user.save(update_fields=['is_active'])
-
         verification.verified_at = timezone.now()
         verification.save(update_fields=['verified_at'])
-
-        self.request.session.pop(
-            'verification_user_id',
-            None
-        )
-
+        self.request.session.pop('verification_user_id', None)
         messages.success(
             self.request,
             'Your email has been verified successfully.'
         )
-
         return redirect('login')
 
 
 class ResendVerificationCodeView(View):
-
     def post(self, request, *args, **kwargs):
-
-        user_id = request.session.get(
-            'verification_user_id'
-        )
-
+        user_id = request.session.get('verification_user_id')
         if not user_id:
             return redirect('register')
 
@@ -185,29 +147,21 @@ class ResendVerificationCodeView(View):
         ).first()
 
         if user is None:
-            request.session.pop(
-                'verification_user_id',
-                None
-            )
+            request.session.pop('verification_user_id', None)
             return redirect('register')
 
         now = timezone.now()
-
         EmailVerification.objects.filter(
             user=user,
             verified_at__isnull=True
-        ).update(
-            expires_at=now
-        )
+        ).update(expires_at=now)
 
         code = f"{secrets.randbelow(1_000_000):06d}"
-
         EmailVerification.objects.create(
             user=user,
             code=code,
             expires_at=now + timedelta(minutes=5)
         )
-
         send_mail(
             subject='WordSpark Email Verification',
             message=(
@@ -218,18 +172,16 @@ class ResendVerificationCodeView(View):
             recipient_list=[user.email],
             fail_silently=False,
         )
-
         messages.success(
             request,
             'A new verification code has been sent.'
         )
-
         return redirect('verify_email')
 
 
 class UserLogoutView(LogoutView):
     next_page = reverse_lazy('login')
-    
+
 
 class CategoryViewSet(viewsets.ModelViewSet):
     queryset = Category.objects.all()
@@ -240,7 +192,6 @@ class CategoryViewSet(viewsets.ModelViewSet):
             permission_classes = [IsAuthenticated]
         else:
             permission_classes = [IsAdminUser]
-
         return [permission() for permission in permission_classes]
     
 class DeckViewSet(viewsets.ModelViewSet):
@@ -249,7 +200,6 @@ class DeckViewSet(viewsets.ModelViewSet):
     def get_serializer_class(self):
         if self.action == 'retrieve':
             return DeckDetailSerializer
-
         return DeckListSerializer
 
     filterset_fields = [
@@ -266,12 +216,10 @@ class DeckViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
-
         favorite_subquery = FavoriteDeck.objects.filter(
             user=user,
             deck=OuterRef('pk')
         )
-
         return Deck.objects.filter(
             models.Q(visibility='public') |
             models.Q(creator=user)
@@ -293,7 +241,6 @@ class DeckViewSet(viewsets.ModelViewSet):
     )
     def summary(self, request, pk=None):
         deck = self.get_object()
-
         known_card_ids = UserCardProgress.objects.filter(
             user=request.user,
             card__deck=deck,
@@ -302,32 +249,26 @@ class DeckViewSet(viewsets.ModelViewSet):
             'card_id',
             flat=True
         )
-
         known_cards = list(
             deck.cards.filter(
                 id__in=known_card_ids
             )
         )
-
         unknown_cards = list(
             deck.cards.exclude(
                 id__in=known_card_ids
             )
         )
-
         return Response({
             'deck_id': deck.id,
             'deck_title': deck.title,
             'total_cards': len(known_cards) + len(unknown_cards),
-
             'known_count': len(known_cards),
             'unknown_count': len(unknown_cards),
-
             'known_cards': CardSummarySerializer(
                 known_cards,
                 many=True
             ).data,
-
             'unknown_cards': CardSummarySerializer(
                 unknown_cards,
                 many=True
@@ -347,17 +288,14 @@ class CardViewSet(viewsets.ModelViewSet):
             permission_classes = [IsAuthenticated]
         else:
             permission_classes = [IsAuthenticated, IsDeckOwner]
-
         return [permission() for permission in permission_classes]
 
     def get_queryset(self):
         user = self.request.user
-
         favorite_subquery = FavoriteCard.objects.filter(
             user=user,
             card=OuterRef('pk')
         )
-
         return Card.objects.filter(
             models.Q(deck__visibility='public') |
             models.Q(deck__creator=user)
@@ -369,12 +307,10 @@ class CardViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         deck = serializer.validated_data.get('deck')
-
         if deck is None or deck.creator_id != self.request.user.id:
             raise PermissionDenied(
                 'You can only add cards to your own decks.'
             )
-
         serializer.save()
     
     @action(
@@ -384,7 +320,6 @@ class CardViewSet(viewsets.ModelViewSet):
     )
     def review(self, request, pk=None):
         card = self.get_object()
-
         is_known = request.data.get('is_known')
 
         if not isinstance(is_known, bool):
@@ -399,9 +334,7 @@ class CardViewSet(viewsets.ModelViewSet):
             user=request.user,
             card=card
         )
-
         now = timezone.now()
-
         progress.repetition_count += 1
         progress.last_studied_at = now
 
@@ -410,18 +343,14 @@ class CardViewSet(viewsets.ModelViewSet):
                 progress.repetition_level + 1,
                 4
             )
-
             intervals = {
                 1: 1,
                 2: 3,
                 3: 7,
                 4: 30,
             }
-
             days = intervals[progress.repetition_level]
-
             progress.next_review_at = now + timedelta(days=days)
-
         else:
             progress.repetition_level = 0
             progress.next_review_at = now
@@ -447,12 +376,10 @@ class CardViewSet(viewsets.ModelViewSet):
     )
     def favorite(self, request, pk=None):
         card = self.get_object()
-
         favorite = FavoriteCard.objects.filter(
             user=request.user,
             card=card
         )
-
         if favorite.exists():
             favorite.delete()
             is_favorited = False
@@ -488,5 +415,102 @@ class FavoriteDeckViewSet(
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
-        
 
+@login_required
+def dashboard_view(request):
+    return render(request, 'dashboard.html')
+
+@login_required
+def learn_view(request):
+    decks = Deck.objects.filter(
+        models.Q(visibility='public') | models.Q(creator=request.user)
+    ).select_related('category', 'creator')
+    
+    context = {'decks': decks}
+    return render(request, 'learn.html', context)
+
+@login_required
+def deck_detail_view(request, pk=None):
+    deck = Deck.objects.filter(pk=pk).first() if pk else Deck.objects.first()
+    is_owner = deck and deck.creator == request.user
+    
+    context = {
+        'deck': deck,
+        'is_owner': is_owner
+    } 
+    return render(request, 'deck_detail.html', context)
+
+@login_required
+def flashcard_view(request):
+    return render(request, 'flashcard.html')
+
+@login_required
+def deck_summary_view(request):
+    return render(request, 'deck_summary.html')
+
+@login_required
+def quiz_question_view(request):
+    return render(request, 'quiz_question.html')
+
+@login_required
+def quiz_summary_view(request):
+    return render(request, 'quiz_summary.html')
+
+@login_required
+def my_decks_view(request):
+    decks = Deck.objects.filter(creator=request.user).select_related('category')
+    context = {'decks': decks}
+    return render(request, 'my_decks.html', context)
+
+@login_required
+def create_deck_view(request):
+    categories = Category.objects.all()
+    
+    if request.method == 'POST':
+        title = request.POST.get('title')
+        description = request.POST.get('description')
+        category_id = request.POST.get('category')
+        difficulty_level = request.POST.get('difficulty_level', 'beginner')
+        visibility = request.POST.get('visibility', 'public')
+        
+        category = Category.objects.filter(id=category_id).first()
+        
+        if title and category:
+            Deck.objects.create(
+                title=title,
+                description=description,
+                category=category,
+                difficulty_level=difficulty_level,
+                visibility=visibility,
+                creator=request.user
+            )
+            messages.success(request, 'Deste başarıyla oluşturuldu!')
+            return redirect('my_decks')
+            
+    context = {'categories': categories}
+    return render(request, 'create_deck.html', context)
+
+@login_required
+def create_card_view(request, deck_id=None):
+    deck = Deck.objects.filter(id=deck_id, creator=request.user).first() or Deck.objects.filter(creator=request.user).first()
+    
+    if request.method == 'POST' and deck:
+        front = request.POST.get('front')
+        back = request.POST.get('back')
+        
+        if front and back:
+            Card.objects.create(
+                deck=deck,
+                front=front,
+                back=back
+            )
+            messages.success(request, 'Kart başarıyla eklendi!')
+            return redirect('create_card_with_id', deck_id=deck.id) if deck_id else redirect('create_card')
+            
+    cards = deck.cards.all() if deck else []
+    
+    context = {
+        'deck': deck,
+        'cards': cards
+    }
+    return render(request, 'create_card.html', context)

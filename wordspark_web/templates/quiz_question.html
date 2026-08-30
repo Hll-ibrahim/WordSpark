@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+<div class="container-xxl flex-grow-1 container-p-y">
+  
+  <div class="d-flex align-items-center mb-2">
+    <a href="#" class="btn btn-icon btn-outline-secondary rounded-circle me-3">
+      <i class="bx bx-left-arrow-alt fs-4"></i>
+    </a>
+    <h3 class="fw-bold mb-0 text-dark">Quiz</h3>
+  </div>
+
+  <div class="mb-4" style="padding-left: 3.5rem;">
+    <p class="text-muted mb-1 small">Temel İngilizce &bull; 10 Soru</p>
+    <p class="text-dark fw-bold mb-1 small">Kart 5 / 10</p>
+    <div class="progress" style="height: 8px;">
+      <div class="progress-bar bg-dark" role="progressbar" style="width: 50%" aria-valuenow="50" aria-valuemin="0" aria-valuemax="100"></div>
+    </div>
+  </div>
+
+  <div class="row justify-content-center">
+    <div class="col-12 col-md-10 col-lg-8">
+      
+      <div class="card shadow-none border mb-4 position-relative" style="min-height: 250px;">
+        
+        <span class="badge bg-label-dark rounded-pill position-absolute top-0 start-0 m-3 px-3 py-2 fs-6">1 Puan</span>
+        
+        <div class="card-body d-flex justify-content-center align-items-center text-center p-5 mt-4">
+          <h3 class="fw-bold text-dark mb-0">"Apple" kelimesinin Türkçe karşılığı hangisidir?</h3>
+        </div>
+      </div>
+
+      <div class="row gx-3 gy-3 mb-4">
+        <div class="col-6">
+          <button type="button" class="btn btn-light w-100 py-3 rounded-3 fs-6 text-dark border text-start px-4">
+            A. Armut
+          </button>
+        </div>
+        <div class="col-6">
+          <button type="button" class="btn btn-light w-100 py-3 rounded-3 fs-6 text-dark border text-start px-4">
+            B. Elma
+          </button>
+        </div>
+        <div class="col-6">
+          <button type="button" class="btn btn-light w-100 py-3 rounded-3 fs-6 text-dark border text-start px-4">
+            C. Muz
+          </button>
+        </div>
+        <div class="col-6">
+          <button type="button" class="btn btn-light w-100 py-3 rounded-3 fs-6 text-dark border text-start px-4">
+            D. Portakal
+          </button>
+        </div>
+      </div>
+
+      <div class="text-center mt-2">
+        <button type="button" class="btn btn-outline-secondary rounded-pill px-4 py-2">
+          Sonraki soru <i class="bx bx-right-arrow-alt ms-1"></i>
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+{% endblock %}

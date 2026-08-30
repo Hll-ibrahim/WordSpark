@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+<div class="container-xxl flex-grow-1 container-p-y">
+  
+  <div class="mb-4">
+    <h3 class="fw-bold mb-1 text-dark">Benim Desteler</h3>
+    <p class="text-muted mb-3">Oluşturduğun ve kaydettiğin desteler burada.</p>
+    <button type="button" class="btn btn-light border rounded-pill px-4 py-2 fw-bold text-dark">
+      Yeni Deste Ekle +
+    </button>
+  </div>
+
+  <div class="row">
+    <div class="col-12 col-lg-9">
+      
+      <div class="card shadow-none border mb-3">
+        <div class="card-body d-flex justify-content-between align-items-center p-3">
+          <div class="d-flex align-items-center">
+            <div class="me-3">
+              <i class="bx bx-book fs-3 text-dark"></i>
+            </div>
+            <div>
+              <h5 class="mb-0 fw-bold text-dark">Temel İngilizce</h5>
+              <small class="text-muted">250 Kart &bull; Başlangıç</small>
+            </div>
+          </div>
+          <div class="d-flex align-items-center">
+            <i class="bx bxs-heart fs-4 text-dark me-4" style="cursor: pointer;"></i>
+            <a href="#" class="btn btn-secondary rounded-pill btn-sm px-4 py-2">
+              Güncelle &rarr;
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <div class="card shadow-none border mb-3">
+        <div class="card-body d-flex justify-content-between align-items-center p-3">
+          <div class="d-flex align-items-center">
+            <div class="me-3">
+              <i class="bx bx-book fs-3 text-dark"></i>
+            </div>
+            <div>
+              <h5 class="mb-0 fw-bold text-dark">Meyve ve Sebze Kelimeler</h5>
+              <small class="text-muted">150 Kart &bull; Başlangıç</small>
+            </div>
+          </div>
+          <div class="d-flex align-items-center">
+            <i class="bx bx-heart fs-4 text-dark me-4" style="cursor: pointer;"></i>
+            <a href="#" class="btn btn-secondary rounded-pill btn-sm px-4 py-2">
+              Güncelle &rarr;
+            </a>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+{% endblock %}
