@@ -15,7 +15,8 @@ from .views import (
     deck_summary_view,
     quiz_question_view,
     quiz_summary_view,
-    create_card_view
+    create_card_view,
+    save_progress_view,
 )
 
 urlpatterns = [
@@ -26,16 +27,15 @@ urlpatterns = [
     path('verify-email/', VerifyEmailView.as_view(), name='verify_email'),
     path('resend-verification-code/', ResendVerificationCodeView.as_view(), name='resend_verification_code'),
     path('logout/', UserLogoutView.as_view(), name='logout'),
-    
     path('my-decks/', my_decks_view, name='my_decks'),
     path('deck/create/', create_deck_view, name='create_deck'),
-
     path('learn/', learn_view, name='learn'),
-    path('deck/detail/', deck_detail_view, name='deck_detail'),
-    path('deck/flashcard/', flashcard_view, name='flashcard'),
-    path('deck/summary/', deck_summary_view, name='deck_summary'),
+    path('deck/detail/<int:pk>/', deck_detail_view, name='deck_detail'),
+    path('deck/flashcard/<int:deck_id>/', flashcard_view, name='flashcard'),
+    path('deck/flashcard/<int:deck_id>/unknown/', flashcard_view, {'only_unknown': True}, name='flashcard_unknown'),
+    path('deck/summary/<int:deck_id>/', deck_summary_view, name='deck_summary'),
     path('quiz/question/', quiz_question_view, name='quiz_question'),
     path('quiz/summary/', quiz_summary_view, name='quiz_summary'),
-    path('deck/card/create/', create_card_view, name='create_card'),
+    path('deck/card/<int:card_id>/progress/', save_progress_view, name='save_progress'),
     path('deck/card/create/<int:deck_id>/', create_card_view, name='create_card_with_id'),
 ]

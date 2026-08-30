@@ -2,66 +2,174 @@
 {% load static %}
 
 {% block content %}
-<div class="container-xxl flex-grow-1 container-p-y">
+<div class="container-xxl flex-grow-1 container-p-y d-flex flex-column align-items-center mt-4" style="max-width: 700px;" id="quiz-app">
   
-  <div class="d-flex align-items-center mb-2">
-    <a href="#" class="btn btn-icon btn-outline-secondary rounded-circle me-3">
+  <div class="w-100 mb-4 d-flex justify-content-between align-items-center">
+    <a href="{% url 'learn' %}" class="btn btn-icon btn-outline-secondary rounded-circle">
       <i class="bx bx-left-arrow-alt fs-4"></i>
     </a>
-    <h3 class="fw-bold mb-0 text-dark">Quiz</h3>
+    <h4 class="fw-bold mb-0 text-dark" id="quiz-title">Quiz Yükleniyor...</h4>
+    <span class="badge bg-primary rounded-pill py-2 px-3" id="progress-badge">0 / 0</span>
   </div>
 
-  <div class="mb-4" style="padding-left: 3.5rem;">
-    <p class="text-muted mb-1 small">Temel İngilizce &bull; 10 Soru</p>
-    <p class="text-dark fw-bold mb-1 small">Kart 5 / 10</p>
-    <div class="progress" style="height: 8px;">
-      <div class="progress-bar bg-dark" role="progressbar" style="width: 50%" aria-valuenow="50" aria-valuemin="0" aria-valuemax="100"></div>
+  <div class="card shadow-none border rounded-4 w-100 p-4 mb-4 bg-white" id="question-card" style="display: none;">
+    <h3 class="fw-bold text-dark mb-4" id="question-text">Soru metni yükleniyor...</h3>
+    
+    <div class="d-flex flex-column gap-3" id="options-container">
     </div>
   </div>
 
-  <div class="row justify-content-center">
-    <div class="col-12 col-md-10 col-lg-8">
-      
-      <div class="card shadow-none border mb-4 position-relative" style="min-height: 250px;">
-        
-        <span class="badge bg-label-dark rounded-pill position-absolute top-0 start-0 m-3 px-3 py-2 fs-6">1 Puan</span>
-        
-        <div class="card-body d-flex justify-content-center align-items-center text-center p-5 mt-4">
-          <h3 class="fw-bold text-dark mb-0">"Apple" kelimesinin Türkçe karşılığı hangisidir?</h3>
-        </div>
-      </div>
+  <div class="w-100 d-flex justify-content-end" id="next-container" style="display: none !important;">
+    <button id="next-question-btn" class="btn btn-primary px-4 py-2 rounded-pill fw-medium" disabled>
+      Sonraki Soru <i class="bx bx-right-arrow-alt ms-1"></i>
+    </button>
+  </div>
 
-      <div class="row gx-3 gy-3 mb-4">
-        <div class="col-6">
-          <button type="button" class="btn btn-light w-100 py-3 rounded-3 fs-6 text-dark border text-start px-4">
-            A. Armut
-          </button>
-        </div>
-        <div class="col-6">
-          <button type="button" class="btn btn-light w-100 py-3 rounded-3 fs-6 text-dark border text-start px-4">
-            B. Elma
-          </button>
-        </div>
-        <div class="col-6">
-          <button type="button" class="btn btn-light w-100 py-3 rounded-3 fs-6 text-dark border text-start px-4">
-            C. Muz
-          </button>
-        </div>
-        <div class="col-6">
-          <button type="button" class="btn btn-light w-100 py-3 rounded-3 fs-6 text-dark border text-start px-4">
-            D. Portakal
-          </button>
-        </div>
-      </div>
-
-      <div class="text-center mt-2">
-        <button type="button" class="btn btn-outline-secondary rounded-pill px-4 py-2">
-          Sonraki soru <i class="bx bx-right-arrow-alt ms-1"></i>
-        </button>
-      </div>
-
-    </div>
+  <div id="loading-spinner" class="text-center py-5">
+    <div class="spinner-border text-primary mb-3" role="status"></div>
+    <p class="text-muted">Quiz soruları hazırlanıyor...</p>
   </div>
 
 </div>
+
+<script>
+  const urlParams = new URLSearchParams(window.location.search);
+  const deckId = urlParams.get('deck_id');
+
+  let quizData = null;
+  let currentQuestionIndex = 0;
+  let selectedAnswer = null;
+
+  function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+  }
+  const csrftoken = getCookie('csrftoken');
+
+  async function startQuiz() {
+    try {
+      const response = await fetch('/api/quizzes/start-quiz/', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': csrftoken
+        },
+        body: JSON.stringify({ deck_id: deckId, question_count: 10 })
+      });
+
+      if (!response.ok) throw new Error('Quiz başlatılamadı.');
+
+      quizData = await response.json();
+      document.getElementById('loading-spinner').style.display = 'none';
+      document.getElementById('question-card').style.display = 'block';
+      document.getElementById('next-container').style.setProperty('display', 'flex', 'important');
+      document.getElementById('quiz-title').innerText = `${quizData.deck_title || 'Kelime Quizi'}`;
+
+      renderQuestion();
+    } catch (error) {
+      document.getElementById('loading-spinner').innerHTML = `
+        <div class="alert alert-danger">Quiz başlatılırken hata oluştu. Destede yeterli kart olmayabilir.</div>
+      `;
+    }
+  }
+
+  function renderQuestion() {
+    const question = quizData.questions[currentQuestionIndex];
+    document.getElementById('progress-badge').innerText = `${currentQuestionIndex + 1} / ${quizData.questions.length}`;
+    document.getElementById('question-text').innerText = question.question_text;
+
+    const optionsContainer = document.getElementById('options-container');
+    optionsContainer.innerHTML = '';
+    selectedAnswer = null;
+    document.getElementById('next-question-btn').disabled = true;
+
+    question.options.forEach((option) => {
+      const btn = document.createElement('button');
+      btn.className = 'btn btn-outline-secondary text-start p-3 rounded-3 fw-medium fs-5 border shadow-none bg-white text-dark option-btn';
+      btn.innerText = option;
+      
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.option-btn').forEach(b => {
+          b.classList.remove('border-primary', 'bg-label-primary');
+          b.style.borderColor = '#ccc';
+        });
+        btn.classList.add('border-primary', 'bg-label-primary');
+        btn.style.borderColor = '#696cff';
+        
+        selectedAnswer = option;
+        document.getElementById('next-question-btn').disabled = false;
+      });
+
+      optionsContainer.appendChild(btn);
+    });
+
+    const nextBtn = document.getElementById('next-question-btn');
+    if (currentQuestionIndex === quizData.questions.length - 1) {
+      nextBtn.innerHTML = 'Quizi Bitir <i class="bx bx-check-circle ms-1"></i>';
+    } else {
+      nextBtn.innerHTML = 'Sonraki Soru <i class="bx bx-right-arrow-alt ms-1"></i>';
+    }
+  }
+
+  document.getElementById('next-question-btn').addEventListener('click', async () => {
+    if (!selectedAnswer) return;
+
+    const question = quizData.questions[currentQuestionIndex];
+
+    try {
+      await fetch(`/api/quizzes/${quizData.id}/answer/`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': csrftoken
+        },
+        body: JSON.stringify({
+          question_id: question.id,
+          user_answer: selectedAnswer
+        })
+      });
+
+      if (currentQuestionIndex < quizData.questions.length - 1) {
+        currentQuestionIndex++;
+        renderQuestion();
+      } else {
+        await completeQuiz();
+      }
+    } catch (error) {
+      console.error('Cevap gönderilemedi:', error);
+    }
+  });
+
+  async function completeQuiz() {
+    try {
+      const response = await fetch(`/api/quizzes/${quizData.id}/complete/`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': csrftoken
+        }
+      });
+
+      if (response.ok) {
+        const resultData = await response.json();
+        localStorage.setItem(`quiz_summary_${quizData.id}`, JSON.stringify(resultData));
+        window.location.href = `{% url 'quiz_summary' %}?quiz_id=${quizData.id}`;
+      }
+    } catch (error) {
+      console.error('Quiz tamamlanamadı:', error);
+    }
+  }
+
+  startQuiz();
+</script>
 {% endblock %}

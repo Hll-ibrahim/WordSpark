@@ -5,19 +5,18 @@
 <div class="container-xxl flex-grow-1 container-p-y">
   
   <div class="d-flex align-items-center mb-4">
-    <a href="#" class="btn btn-icon btn-outline-secondary rounded-circle me-3">
+    <a href="javascript:history.back()" class="btn btn-icon btn-outline-secondary rounded-circle me-3">
       <i class="bx bx-left-arrow-alt fs-4"></i>
     </a>
     <div>
-      <h3 class="fw-bold mb-1 text-dark">Temel İngilizce</h3>
-      <p class="text-muted mb-0">Başlangıç Seviye &bull; 250 Kart &bull; Oluşturan: Öğretmen</p>
+      <h3 class="fw-bold mb-1 text-dark">{{ deck.title }}</h3>
+      <p class="text-muted mb-0">{{ deck.get_difficulty_level_display }} &bull; {{ card_count }} Kart &bull; Oluşturan: {{ deck.creator.username }}</p>
     </div>
   </div>
 
   <div class="card shadow-none border mb-4">
     <div class="card-body text-dark">
-      Bu deste, günlük hayatta sık kullanılan İngilizce kelimeleri öğrenmenize yardımcı olur. <br>
-      Kartları çalışabilir ve ardındandırabilirsiniz.
+      {{ deck.description|default:"Bu deste için henüz bir açıklama eklenmemiş." }}
     </div>
   </div>
 
@@ -27,17 +26,17 @@
         <div class="card-body text-center p-3">
           <i class="bx bx-layer fs-3 text-primary mb-2"></i>
           <p class="mb-1 text-muted small">Toplam Kart</p>
-          <h6 class="fw-bold mb-0">250</h6>
+          <h6 class="fw-bold mb-0">{{ card_count }}</h6>
         </div>
       </div>
     </div>
-   
+    
     <div class="col-6 col-md-3 mb-3 mb-md-0">
       <div class="card shadow-none border h-100">
         <div class="card-body text-center p-3">
           <i class="bx bx-bar-chart-alt-2 fs-3 text-warning mb-2"></i>
           <p class="mb-1 text-muted small">Zorluk Seviyesi</p>
-          <h6 class="fw-bold mb-0">Başlangıç</h6>
+          <h6 class="fw-bold mb-0">{{ deck.get_difficulty_level_display }}</h6>
         </div>
       </div>
     </div>
@@ -47,7 +46,7 @@
         <div class="card-body text-center p-3">
           <i class="bx bx-time fs-3 text-success mb-2"></i>
           <p class="mb-1 text-muted small">Tahmini Süre</p>
-          <h6 class="fw-bold mb-0">15 dk</h6>
+          <h6 class="fw-bold mb-0">{{ estimated_time }} dk</h6>
         </div>
       </div>
     </div>
@@ -57,19 +56,19 @@
         <div class="card-body text-center p-3">
           <i class="bx bx-book-open fs-3 text-info mb-2"></i>
           <p class="mb-1 text-muted small">Kategori</p>
-          <h6 class="fw-bold mb-0">İngilizce</h6>
+          <h6 class="fw-bold mb-0">{{ deck.category.name|default:"Genel" }}</h6>
         </div>
       </div>
     </div>
   </div>
 
   <div class="d-flex flex-wrap gap-3 mb-5">
-    <button type="button" class="btn btn-outline-secondary rounded-pill flex-grow-1 py-2">Öğrenmeye Başla</button>
-    <button type="button" class="btn btn-outline-secondary rounded-pill flex-grow-1 py-2">Quiz Başlat</button>
+    <a href="{% url 'flashcard' deck.id %}" class="btn btn-outline-secondary rounded-pill flex-grow-1 py-2">Öğrenmeye Başla</a>
+   <a href="{% url 'quiz_question' %}?deck_id={{ deck.id }}" class="btn btn-outline-secondary rounded-pill flex-grow-1 py-2">Quiz Başlat</a>
     <button type="button" class="btn btn-outline-secondary rounded-pill flex-grow-1 py-2">Favorilere Ekle</button>
     
     {% if is_owner %}
-    <a href="{% url 'create_card' %}" class="btn btn-primary rounded-pill flex-grow-1 py-2 d-flex justify-content-center align-items-center">
+    <a href="{% url 'create_card_with_id' deck.id %}" class="btn btn-primary rounded-pill flex-grow-1 py-2 d-flex justify-content-center align-items-center">
       <i class="bx bx-plus fs-5 me-1"></i> Kart Ekle
     </a>
     {% endif %}
@@ -81,42 +80,23 @@
   </div>
 
   <div class="row">
-    
+    {% for card in preview_cards %}
     <div class="col-12 col-md-4 mb-3">
       <div class="card shadow-none border text-center h-100 p-4">
-        <small class="text-muted mb-2">Kart 1</small>
-        <h4 class="fw-bold text-dark mb-1">Apple</h4>
-        <p class="text-muted mb-4">İngilizce</p>
+        <small class="text-muted mb-2">Kart {{ forloop.counter }}</small>
+        <h4 class="fw-bold text-dark mb-1">{{ card.front_word|default:card.front }}</h4> 
         <hr class="my-2">
         <small class="text-muted mb-2 mt-2 d-block">Arkası</small>
-        <h5 class="fw-bold text-dark mb-1">Elma</h5>
-        <small class="text-muted">Meyve</small>
+        <h5 class="fw-bold text-dark mb-1">{{ card.back_word|default:card.back }}</h5>
       </div>
     </div>
-
-    <div class="col-12 col-md-4 mb-3">
-      <div class="card shadow-none border text-center h-100 p-4">
-        <small class="text-muted mb-2">Kart 2</small>
-        <h4 class="fw-bold text-dark mb-1">School</h4>
-        <p class="text-muted mb-4">İngilizce</p>
-        <hr class="my-2">
-        <small class="text-muted mb-2 mt-2 d-block">Arkası</small>
-        <h5 class="fw-bold text-dark mb-1">Okul</h5>
-        <small class="text-muted">Eğitim</small>
+    {% empty %}
+    <div class="col-12">
+      <div class="alert alert-light border text-center py-4">
+        Bu destede henüz kart bulunmuyor.
       </div>
     </div>
-
-    <div class="col-12 col-md-4 mb-3">
-      <div class="card shadow-none border text-center h-100 p-4">
-        <small class="text-muted mb-2">Kart 3</small>
-        <h4 class="fw-bold text-dark mb-1">Book</h4>
-        <p class="text-muted mb-4">İngilizce</p>
-        <hr class="my-2">
-        <small class="text-muted mb-2 mt-2 d-block">Arkası</small>
-        <h5 class="fw-bold text-dark mb-1">Kitap</h5>
-        <small class="text-muted">Nesne</small>
-      </div>
-    </div>
+    {% endfor %}
   </div>
 
 </div>

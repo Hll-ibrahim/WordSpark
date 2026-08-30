@@ -2,57 +2,198 @@
 {% load static %}
 
 {% block content %}
-<div class="container-xxl flex-grow-1 container-p-y">
+<div class="container-xxl flex-grow-1 container-p-y d-flex flex-column align-items-center mt-4">
   
-  <div class="d-flex align-items-center mb-2">
-    <a href="#" class="btn btn-icon btn-outline-secondary rounded-circle me-3">
+  <div class="w-100 mb-4 d-flex justify-content-between align-items-center" style="max-width: 700px;">
+    <a href="{% url 'deck_detail' deck.id %}" class="btn btn-icon btn-outline-secondary rounded-circle">
       <i class="bx bx-left-arrow-alt fs-4"></i>
     </a>
-    <h3 class="fw-bold mb-0 text-dark">Temel İngilizce</h3>
+    <h4 class="fw-bold mb-0 text-dark">{{ deck.title }}</h4>
+    <span class="badge bg-primary rounded-pill py-2 px-3" id="progress-text">1 / X</span>
   </div>
 
-  <div class="mb-4" style="padding-left: 3.5rem;">
-    <p class="text-muted mb-1 small">Kart 15 / 250</p>
-    <div class="progress" style="height: 8px;">
-      
-      <div class="progress-bar bg-dark" role="progressbar" style="width: 6%" aria-valuenow="6" aria-valuemin="0" aria-valuemax="100"></div>
-    </div>
+  <div class="w-100" style="max-width: 700px;" id="flashcard-container">
   </div>
 
-  <div class="row justify-content-center">
-    <div class="col-12 col-md-10 col-lg-8">
-     
-      <div class="card shadow-none border mb-4 cursor-pointer" style="min-height: 400px; transition: transform 0.3s;" id="flashcardArea">
-        <div class="card-body d-flex flex-column justify-content-center align-items-center text-center">
-          <h1 class="display-3 fw-bold text-dark mb-3">Apple</h1>
-          <p class="text-muted">Kartı çevirmek için tıklayın</p>
-        </div>
-      </div>
+  <div class="w-100 mt-4 d-flex justify-content-center gap-3" style="max-width: 700px; display: none !important;" id="extra-controls">
+    <button id="fav-btn" class="btn btn-light rounded-pill px-4 py-2 border shadow-none bg-white">
+      <i class="bx bx-heart fs-5 me-1 align-middle"></i> <span class="align-middle">Favorilere Ekle</span>
+    </button>
+    <button id="pronounce-btn" class="btn btn-light rounded-pill px-4 py-2 border shadow-none bg-white">
+      <i class="bx bx-volume-full fs-5 me-1 align-middle"></i> <span class="align-middle">Telaffuz Dinle</span>
+    </button>
+  </div>
 
-      <div class="d-flex justify-content-center gap-3 mb-4">
-        <button type="button" class="btn btn-outline-secondary rounded-pill px-4 py-2">
-          <i class="bx bx-heart fs-5 me-2"></i> Favorilere Ekle
-        </button>
-        <button type="button" class="btn btn-outline-secondary rounded-pill px-4 py-2">
-          <i class="bx bx-volume-full fs-5 me-2"></i> Telaffuz Dinle
-        </button>
-      </div>
-
-      <div class="row gx-3">
-        <div class="col-6">
-          <button type="button" class="btn btn-light w-100 py-3 rounded-3 fs-5 fw-bold text-dark border">
-            Biliyorum
-          </button>
-        </div>
-        <div class="col-6">
-          <button type="button" class="btn btn-light w-100 py-3 rounded-3 fs-5 fw-bold text-dark border">
-            Bilmiyorum
-          </button>
-        </div>
-      </div>
-
-    </div>
+  <div class="w-100 mt-3 d-flex justify-content-between gap-3" style="max-width: 700px; display: none !important;" id="main-controls">
+    <button id="unknown-btn" class="btn btn-light rounded-4 flex-grow-1 py-3 border shadow-none bg-white fs-5 fw-medium text-dark hover-gray">
+      Bilmiyorum
+    </button>
+    <button id="known-btn" class="btn btn-light rounded-4 flex-grow-1 py-3 border shadow-none bg-white fs-5 fw-medium text-dark hover-gray">
+      Biliyorum
+    </button>
   </div>
 
 </div>
+
+<style>
+  .hover-gray:hover {
+    background-color: #f1f1f1 !important;
+  }
+  .flip-card {
+    background-color: transparent;
+    width: 100%;
+    height: 400px; 
+    perspective: 1000px;
+    cursor: pointer;
+  }
+  .flip-card-inner {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    text-align: center;
+    transition: transform 0.6s;
+    transform-style: preserve-3d;
+  }
+  .flip-card.flipped .flip-card-inner {
+    transform: rotateY(180deg);
+  }
+  .flip-card-front, .flip-card-back {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    backface-visibility: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border-radius: 24px;
+    padding: 2rem;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.04);
+  }
+  .flip-card-front {
+    background-color: #ffffff;
+    color: #333;
+    border: 1px solid #f0f0f0;
+  }
+  .flip-card-back {
+    background-color: #fcfcfc;
+    color: #333;
+    transform: rotateY(180deg);
+    border: 1px solid #eaeaec;
+  }
+</style>
+
+<script>
+  const cards = JSON.parse('{{ cards_json|escapejs }}');
+  let currentIndex = 0;
+
+  const container = document.getElementById('flashcard-container');
+  const extraControls = document.getElementById('extra-controls');
+  const mainControls = document.getElementById('main-controls');
+  const progressText = document.getElementById('progress-text');
+  
+  const favBtn = document.getElementById('fav-btn');
+  const pronounceBtn = document.getElementById('pronounce-btn');
+  const knownBtn = document.getElementById('known-btn');
+  const unknownBtn = document.getElementById('unknown-btn');
+
+  if (cards.length === 0) {
+    container.innerHTML = `
+      <div class="alert alert-light border text-center py-5 rounded-3">
+        <i class="bx bx-error-circle fs-1 mb-3 text-warning"></i>
+        <h5>Bu destede henüz kart yok!</h5>
+      </div>
+    `;
+    progressText.style.display = 'none';
+  } else {
+    extraControls.style.setProperty('display', 'flex', 'important');
+    mainControls.style.setProperty('display', 'flex', 'important');
+    renderCard();
+  }
+
+  function renderCard() {
+    const card = cards[currentIndex];
+    progressText.innerText = `${currentIndex + 1} / ${cards.length}`;
+    
+    container.innerHTML = `
+      <div class="flip-card" id="active-card" onclick="this.classList.toggle('flipped')">
+        <div class="flip-card-inner">
+          <div class="flip-card-front">
+            <h1 class="fw-bold text-dark" style="font-size: 3.5rem; margin-bottom: 1rem;">${card.front}</h1>
+            <small class="text-muted fs-6">Kartı çevirmek için tıklayın</small>
+          </div>
+          <div class="flip-card-back">
+            <h2 class="fw-bold text-dark" style="font-size: 2.2rem; margin-bottom: 1rem;">${card.back}</h2>
+            <small class="text-muted fs-6">Kartı çevirmek için tıklayın</small>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+  
+  function getCookie(name) {
+      let cookieValue = null;
+      if (document.cookie && document.cookie !== '') {
+          const cookies = document.cookie.split(';');
+          for (let i = 0; i < cookies.length; i++) {
+              const cookie = cookies[i].trim();
+              if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                  cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                  break;
+              }
+          }
+      }
+      return cookieValue;
+  }
+  const csrftoken = getCookie('csrftoken');
+
+  function recordProgressAndNext(isKnown) {
+    const cardId = cards[currentIndex].id;
+    
+    fetch(`/deck/card/${cardId}/progress/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrftoken
+        },
+        body: JSON.stringify({ 'is_known': isKnown })
+    }).then(response => {
+        if (currentIndex < cards.length - 1) {
+          currentIndex++;
+          renderCard();
+        } else {
+          window.location.href = "{% url 'deck_summary' deck.id %}";
+        }
+    }).catch(error => {
+        console.error('Hata:', error);
+        if (currentIndex < cards.length - 1) {
+          currentIndex++;
+          renderCard();
+        } else {
+          window.location.href = "{% url 'deck_summary' deck.id %}";
+        }
+    });
+  }
+
+  knownBtn.addEventListener('click', () => recordProgressAndNext(true));
+  unknownBtn.addEventListener('click', () => recordProgressAndNext(false));
+
+  pronounceBtn.addEventListener('click', () => {
+    const card = cards[currentIndex];
+    const utterance = new SpeechSynthesisUtterance(card.front);
+    utterance.lang = 'en-US'; 
+    window.speechSynthesis.speak(utterance);
+  });
+
+  favBtn.addEventListener('click', function() {
+    const icon = this.querySelector('i');
+    if (icon.classList.contains('bx-heart')) {
+      icon.classList.replace('bx-heart', 'bxs-heart');
+      icon.classList.add('text-danger');
+    } else {
+      icon.classList.replace('bxs-heart', 'bx-heart');
+      icon.classList.remove('text-danger');
+    }
+  });
+</script>
 {% endblock %}

@@ -52,6 +52,8 @@ from .forms import (
 )
 from django.db.models import Count, Exists, OuterRef, Q
 from rest_framework.exceptions import PermissionDenied
+from django.http import JsonResponse
+import json
 
 
 class RegisterView(CreateView):
@@ -429,7 +431,9 @@ def dashboard_view(request):
 @login_required
 def learn_view(request):
     decks = Deck.objects.filter(
-        models.Q(visibility='public') | models.Q(creator=request.user)
+        visibility='public'
+    ).exclude(
+        creator=request.user
     ).select_related('category', 'creator')
     
     context = {'decks': decks}
@@ -440,27 +444,113 @@ def deck_detail_view(request, pk=None):
     deck = Deck.objects.filter(pk=pk).first() if pk else Deck.objects.first()
     is_owner = deck and deck.creator == request.user
     
+    card_count = deck.cards.count() if deck else 0
+    estimated_time = card_count * 2  
+    preview_cards = deck.cards.all()[:3] if deck else []
+    
     context = {
         'deck': deck,
-        'is_owner': is_owner
+        'is_owner': is_owner,
+        'card_count': card_count,
+        'estimated_time': estimated_time,
+        'preview_cards': preview_cards
     } 
     return render(request, 'deck_detail.html', context)
 
 @login_required
-def flashcard_view(request):
-    return render(request, 'flashcard.html')
+def flashcard_view(request, deck_id, only_unknown=False):
+    import json
+    deck = Deck.objects.filter(id=deck_id).first()
+    
+    if not deck:
+        return redirect('learn')
+        
+    cards_query = deck.cards.all()
+    
+    if only_unknown:
+        known_card_ids = UserCardProgress.objects.filter(
+            user=request.user,
+            card__deck=deck,
+            repetition_level__gt=0
+        ).values_list('card_id', flat=True)
+        
+        cards_query = cards_query.exclude(id__in=known_card_ids)
+
+    cards_data = [
+        {
+            'id': card.id, 
+            'front': card.front, 
+            'back': card.back
+        } 
+        for card in cards_query
+    ]
+    
+    context = {
+        'deck': deck,
+        'cards_json': json.dumps(cards_data)
+    }
+    return render(request, 'flashcard.html', context)
 
 @login_required
-def deck_summary_view(request):
-    return render(request, 'deck_summary.html')
+def deck_summary_view(request, deck_id):
+    deck = Deck.objects.filter(id=deck_id).first()
+    
+    if not deck:
+        return redirect('learn')
+    
+    known_card_ids = UserCardProgress.objects.filter(
+        user=request.user,
+        card__deck=deck,
+        repetition_level__gt=0
+    ).values_list('card_id', flat=True)
+
+    known_cards = deck.cards.filter(id__in=known_card_ids)
+    unknown_cards = deck.cards.exclude(id__in=known_card_ids)
+        
+    context = {
+        'deck': deck,
+        'total_cards': deck.cards.count(),
+        'known_cards': known_cards,
+        'unknown_cards': unknown_cards,
+        'known_count': known_cards.count(),
+        'unknown_count': unknown_cards.count(),
+    }
+    return render(request, 'deck_summary.html', context)
 
 @login_required
 def quiz_question_view(request):
-    return render(request, 'quiz_question.html')
+    deck_id = request.GET.get('deck_id')
+    deck = Deck.objects.filter(id=deck_id).first() if deck_id else None
+    
+    context = {
+        'deck': deck,
+        'deck_id': deck_id
+    }
+    return render(request, 'quiz_question.html', context)
 
 @login_required
 def quiz_summary_view(request):
-    return render(request, 'quiz_summary.html')
+    quiz_id = request.GET.get('quiz_id')
+    quiz = Quiz.objects.filter(id=quiz_id, user=request.user).first() if quiz_id else None
+    
+    correct_count = 0
+    wrong_count = 0
+    success_rate = 0
+    
+    if quiz:
+        correct_count = quiz.questions.filter(answers__is_correct=True).count()
+        total = quiz.total_questions
+        wrong_count = total - correct_count
+        if total > 0:
+            success_rate = round((correct_count / total) * 100, 2)
+            
+    context = {
+        'quiz': quiz,
+        'correct_count': correct_count,
+        'wrong_count': wrong_count,
+        'success_rate': success_rate,
+    }
+    return render(request, 'quiz_summary.html', context)
 
 @login_required
 def my_decks_view(request):
@@ -520,6 +610,7 @@ def create_card_view(request, deck_id=None):
         'cards': cards
     }
     return render(request, 'create_card.html', context)   
+
 class QuizViewSet(viewsets.ModelViewSet):
     serializer_class = QuizSerializer
     permission_classes = [IsAuthenticated]
@@ -841,3 +932,29 @@ class QuizViewSet(viewsets.ModelViewSet):
             status=status.HTTP_200_OK
         )
 
+
+@login_required
+def save_progress_view(request, card_id):
+    if request.method == 'POST':
+        data = json.loads(request.body)
+        is_known = data.get('is_known', False)
+        
+        card = Card.objects.filter(id=card_id).first()
+        if card:
+            progress, created = UserCardProgress.objects.get_or_create(
+                user=request.user,
+                card=card
+            )
+            
+            progress.repetition_count += 1
+            progress.last_studied_at = timezone.now()
+            
+            if is_known:
+                progress.repetition_level = min(progress.repetition_level + 1, 4)
+            else:
+                progress.repetition_level = 0
+                
+            progress.save()
+            return JsonResponse({'status': 'success', 'level': progress.repetition_level})
+            
+    return JsonResponse({'status': 'error'}, status=400)
