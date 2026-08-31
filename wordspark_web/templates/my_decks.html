@@ -7,16 +7,23 @@
   <div class="mb-4">
     <h3 class="fw-bold mb-1 text-dark">Benim Desteler</h3>
     <p class="text-muted mb-3">Oluşturduğun ve kaydettiğin desteler burada.</p>
-    <a href="{% url 'create_deck' %}" class="btn btn-light border rounded-pill px-4 py-2 fw-bold text-dark text-decoration-none">
-      Yeni Deste Ekle +
-    </a>
+    
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+      <a href="{% url 'create_deck' %}" class="btn btn-light border rounded-pill px-4 py-2 fw-bold text-dark text-decoration-none">
+        Yeni Deste Ekle +
+      </a>
+      
+      <div style="width: 100%; max-width: 350px;">
+        <input type="text" id="deck-search-input" class="form-control rounded-pill shadow-none px-4 py-2 border" placeholder="Destelerimde ara...">
+      </div>
+    </div>
   </div>
 
   <div class="row">
-    <div class="col-12 col-lg-9">
+    <div class="col-12" id="decks-container">
       
       {% for deck in decks %}
-      <div class="card shadow-none border mb-3" style="border-radius: 16px;">
+      <div class="card shadow-none border mb-3 deck-item" style="border-radius: 16px;">
         <div class="card-body d-flex justify-content-between align-items-center p-3">
           <div class="d-flex align-items-center">
             <div class="me-3">
@@ -24,7 +31,7 @@
             </div>
             <div>
               <h5 class="mb-0 fw-bold text-dark">{{ deck.title }}</h5>
-              <small class="text-muted">{{ deck.cards.count|default:0 }} Kart &bull; {{ deck.get_difficulty_level_display|default:"Başlangıç" }}</small>
+              <small class="text-muted">{{ deck.cards.count|default:0 }} Kart &bull; {% if deck.difficulty_level|lower == 'advanced' %}İleri{% elif deck.difficulty_level|lower == 'intermediate' %}Orta{% elif deck.difficulty_level|lower == 'beginner' %}Başlangıç{% else %}{{ deck.get_difficulty_level_display|default:"Başlangıç" }}{% endif %}</small>
             </div>
           </div>
           <div class="d-flex align-items-center">
@@ -36,7 +43,7 @@
         </div>
       </div>
       {% empty %}
-      <div class="card shadow-none border mb-3 p-4 text-center" style="border-radius: 16px;">
+      <div class="card shadow-none border mb-3 p-4 text-center" style="border-radius: 16px;" id="no-decks-card">
         <p class="text-muted mb-3">Henüz hiç deste oluşturmadınız.</p>
         <div>
           <a href="{% url 'create_deck' %}" class="btn btn-dark rounded-pill px-4 py-2">
@@ -50,4 +57,22 @@
   </div>
 
 </div>
+
+<script>
+  document.getElementById('deck-search-input').addEventListener('input', function(e) {
+    const searchTerm = e.target.value.toLocaleLowerCase('tr-TR').trim();
+    const deckItems = document.querySelectorAll('.deck-item');
+    
+    deckItems.forEach(item => {
+      const titleElement = item.querySelector('h5');
+      const title = titleElement ? titleElement.textContent.toLocaleLowerCase('tr-TR') : '';
+      
+      if (title.includes(searchTerm)) {
+        item.classList.remove('d-none');
+      } else {
+        item.classList.add('d-none');
+      }
+    });
+  });
+</script>
 {% endblock %}

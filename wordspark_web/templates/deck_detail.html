@@ -10,7 +10,7 @@
     </a>
     <div>
       <h3 class="fw-bold mb-1 text-dark">{{ deck.title }}</h3>
-      <p class="text-muted mb-0">{{ deck.get_difficulty_level_display }} &bull; {{ card_count }} Kart &bull; Oluşturan: {{ deck.creator.username }}</p>
+      <p class="text-muted mb-0">{% if deck.difficulty_level|lower == 'advanced' %}İleri{% elif deck.difficulty_level|lower == 'intermediate' %}Orta{% elif deck.difficulty_level|lower == 'beginner' %}Başlangıç{% else %}{{ deck.get_difficulty_level_display }}{% endif %} &bull; {{ card_count }} Kart &bull; Oluşturan: {{ deck.creator.username }}</p>
     </div>
   </div>
 
@@ -36,7 +36,7 @@
         <div class="card-body text-center p-3">
           <i class="bx bx-bar-chart-alt-2 fs-3 text-warning mb-2"></i>
           <p class="mb-1 text-muted small">Zorluk Seviyesi</p>
-          <h6 class="fw-bold mb-0">{{ deck.get_difficulty_level_display }}</h6>
+          <h6 class="fw-bold mb-0">{% if deck.difficulty_level|lower == 'advanced' %}İleri{% elif deck.difficulty_level|lower == 'intermediate' %}Orta{% elif deck.difficulty_level|lower == 'beginner' %}Başlangıç{% else %}{{ deck.get_difficulty_level_display }}{% endif %}</h6>
         </div>
       </div>
     </div>

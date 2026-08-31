@@ -379,10 +379,18 @@ def dashboard_view(request):
 
 @login_required
 def learn_view(request):
-    decks = Deck.objects.filter(visibility='public').exclude(creator=request.user).select_related('category', 'creator')
+    decks = Deck.objects.filter(
+        visibility='public'
+    ).exclude(
+        creator=request.user
+    ).select_related(
+        'category', 'creator'
+    ).annotate(
+        card_count=Count('cards', distinct=True)
+    )
+    
     context = {'decks': decks}
     return render(request, 'learn.html', context)
-
 
 @login_required
 def deck_detail_view(request, pk=None):

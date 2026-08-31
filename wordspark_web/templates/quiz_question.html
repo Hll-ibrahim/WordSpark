@@ -20,7 +20,7 @@
   </div>
 
   <div class="w-100 d-flex justify-content-end" id="next-container" style="display: none !important;">
-    <button id="next-question-btn" class="btn btn-primary px-4 py-2 rounded-pill fw-medium" disabled>
+    <button id="next-question-btn" class="btn btn-primary px-4 py-2 rounded-pill fw-medium">
       Sonraki Soru <i class="bx bx-right-arrow-alt ms-1"></i>
     </button>
   </div>
@@ -72,7 +72,6 @@
       quizData = await response.json();
       document.getElementById('loading-spinner').style.display = 'none';
       document.getElementById('question-card').style.display = 'block';
-      document.getElementById('next-container').style.setProperty('display', 'flex', 'important');
       document.getElementById('quiz-title').innerText = `${quizData.deck_title || 'Kelime Quizi'}`;
 
       renderQuestion();
@@ -91,62 +90,83 @@
     const optionsContainer = document.getElementById('options-container');
     optionsContainer.innerHTML = '';
     selectedAnswer = null;
-    document.getElementById('next-question-btn').disabled = true;
+
+    const nextBtn = document.getElementById('next-question-btn');
+    document.getElementById('next-container').style.setProperty('display', 'none', 'important');
+
+    const optionButtons = {};
 
     question.options.forEach((option) => {
       const btn = document.createElement('button');
       btn.className = 'btn btn-outline-secondary text-start p-3 rounded-3 fw-medium fs-5 border shadow-none bg-white text-dark option-btn';
       btn.innerText = option;
+      optionButtons[option] = btn; 
       
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.option-btn').forEach(b => {
-          b.classList.remove('border-primary', 'bg-label-primary');
-          b.style.borderColor = '#ccc';
+      btn.addEventListener('click', async () => {
+        Object.values(optionButtons).forEach(b => {
+          b.disabled = true;
+          b.style.cursor = 'default';
         });
-        btn.classList.add('border-primary', 'bg-label-primary');
-        btn.style.borderColor = '#696cff';
-        
+
         selectedAnswer = option;
-        document.getElementById('next-question-btn').disabled = false;
+        
+        const originalText = btn.innerText;
+        btn.innerHTML = `<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span> Kontrol ediliyor...`;
+
+        try {
+          const response = await fetch(`/api/quizzes/${quizData.id}/answer/`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRFToken': csrftoken
+            },
+            body: JSON.stringify({
+              question_id: question.id,
+              user_answer: selectedAnswer
+            })
+          });
+          
+          const result = await response.json();
+          btn.innerText = originalText; 
+
+          if (result.is_correct) {
+            btn.classList.remove('btn-outline-secondary', 'bg-white', 'text-dark');
+            btn.classList.add('bg-success', 'text-white', 'border-success');
+          } else {
+            btn.classList.remove('btn-outline-secondary', 'bg-white', 'text-dark');
+            btn.classList.add('bg-danger', 'text-white', 'border-danger');
+            
+            const realAnswer = result.correct_answer || result.answer;
+            if (realAnswer && optionButtons[realAnswer]) {
+              optionButtons[realAnswer].classList.remove('btn-outline-secondary', 'bg-white', 'text-dark');
+              optionButtons[realAnswer].classList.add('bg-success', 'text-white', 'border-success');
+            }
+          }
+
+          document.getElementById('next-container').style.setProperty('display', 'flex', 'important');
+          
+        } catch (error) {
+          console.error('Cevap gönderilirken hata:', error);
+          btn.innerText = originalText;
+          document.getElementById('next-container').style.setProperty('display', 'flex', 'important');
+        }
       });
 
       optionsContainer.appendChild(btn);
     });
 
-    const nextBtn = document.getElementById('next-question-btn');
     if (currentQuestionIndex === quizData.questions.length - 1) {
       nextBtn.innerHTML = 'Quizi Bitir <i class="bx bx-check-circle ms-1"></i>';
     } else {
       nextBtn.innerHTML = 'Sonraki Soru <i class="bx bx-right-arrow-alt ms-1"></i>';
     }
   }
-
   document.getElementById('next-question-btn').addEventListener('click', async () => {
-    if (!selectedAnswer) return;
-
-    const question = quizData.questions[currentQuestionIndex];
-
-    try {
-      await fetch(`/api/quizzes/${quizData.id}/answer/`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-CSRFToken': csrftoken
-        },
-        body: JSON.stringify({
-          question_id: question.id,
-          user_answer: selectedAnswer
-        })
-      });
-
-      if (currentQuestionIndex < quizData.questions.length - 1) {
-        currentQuestionIndex++;
-        renderQuestion();
-      } else {
-        await completeQuiz();
-      }
-    } catch (error) {
-      console.error('Cevap gönderilemedi:', error);
+    if (currentQuestionIndex < quizData.questions.length - 1) {
+      currentQuestionIndex++;
+      renderQuestion();
+    } else {
+      await completeQuiz();
     }
   });
 
