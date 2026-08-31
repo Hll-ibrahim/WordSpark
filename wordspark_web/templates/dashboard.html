@@ -3,99 +3,80 @@
 
 {% block content %}
 <div class="container-xxl flex-grow-1 container-p-y">
-  
+
   <div class="mb-4">
-    <h3 class="fw-bold text-dark mb-1">Merhaba, Dilara 👋</h3>
+    <h3 class="fw-bold text-dark mb-1">Merhaba, {{ user.first_name|default:user.username }} 👋</h3>
     <p class="text-muted mb-0">Öğrenmeye kaldığın yerden devam et.</p>
   </div>
 
   <div class="row mb-5">
     <div class="col-12 col-md-4 mb-3 mb-md-0">
       <div class="card shadow-none border h-100 p-4">
-        <h1 class="display-5 fw-bold text-dark mb-2">4</h1>
-        <p class="text-muted mb-0">Tamamlanan Desteler</p>
+        <h1 class="display-5 fw-bold text-dark mb-2">{{ completed_decks_count }}</h1>
+        <p class="text-muted mb-0">Çalışılan Desteler</p>
       </div>
     </div>
     <div class="col-12 col-md-4 mb-3 mb-md-0">
       <div class="card shadow-none border h-100 p-4">
-        <h1 class="display-5 fw-bold text-dark mb-2">327</h1>
+        <h1 class="display-5 fw-bold text-dark mb-2">{{ learned_cards_count }}</h1>
         <p class="text-muted mb-0">Öğrenilen Kartlar</p>
       </div>
     </div>
     <div class="col-12 col-md-4">
       <div class="card shadow-none border h-100 p-4">
-        <h1 class="display-5 fw-bold text-dark mb-2">%86.5</h1>
+        <h1 class="display-5 fw-bold text-dark mb-2">%{{ avg_quiz_success }}</h1>
         <p class="text-muted mb-0">Ortalama Quiz Başarısı</p>
       </div>
     </div>
   </div>
 
+  {% if last_studied_deck %}
   <div class="card shadow-none border mb-5" id="continueLearningCard">
     <div class="card-body p-4">
       <p class="text-muted small mb-2">Kaldığın Yerden Devam Et</p>
-      <h3 class="fw-bold text-dark mb-2">Temel İngilizce</h3>
-      <p class="text-muted small mb-4">Başlangıç Seviye &bull; 250 Kart</p>
+      <h3 class="fw-bold text-dark mb-2">{{ last_studied_deck.title }}</h3>
+      <p class="text-muted small mb-4">{{ last_studied_deck.get_difficulty_level_display|default:"Genel" }} &bull; {{ last_studied_deck.cards.count }} Kart</p>
       
       <div class="d-flex justify-content-between align-items-center mb-2">
-        <small class="fw-bold text-dark">%76 Tamamlandı</small>
-        <a href="#" class="text-dark fw-bold text-decoration-none small d-flex align-items-center">
+        <small class="fw-bold text-dark">%{{ last_deck_progress }} Tamamlandı</small>
+        <a href="{% url 'flashcard' last_studied_deck.id %}" class="text-dark fw-bold text-decoration-none small d-flex align-items-center">
           Devam Et <i class="bx bx-right-arrow-alt ms-1 fs-5"></i>
         </a>
       </div>
       <div class="progress" style="height: 6px;">
-        <div class="progress-bar bg-dark" role="progressbar" style="width: 76%" aria-valuenow="76" aria-valuemin="0" aria-valuemax="100"></div>
+        <div class="progress-bar bg-dark" role="progressbar" style="width: {{ last_deck_progress }}%" aria-valuenow="{{ last_deck_progress }}" aria-valuemin="0" aria-valuemax="100"></div>
       </div>
     </div>
   </div>
-
+  {% endif %}
+  
   <div class="mb-5">
     <div class="d-flex justify-content-between align-items-center mb-3">
-      <h5 class="fw-bold text-dark mb-0">Popüler Desteler</h5>
-      <a href="#" class="text-dark fw-bold text-decoration-none small d-flex align-items-center">
+      <h5 class="fw-bold text-dark mb-0">Önerilen Desteler</h5>
+      <a href="{% url 'learn' %}" class="text-dark fw-bold text-decoration-none small d-flex align-items-center">
         Tümünü Gör <i class="bx bx-right-arrow-alt ms-1 fs-5"></i>
       </a>
     </div>
     
     <div class="row gx-3">
-      
+      {% for deck in popular_decks %}
       <div class="col-12 col-md-4 mb-3 mb-md-0">
         <div class="card shadow-none border h-100 p-3">
           <div class="d-flex align-items-center mb-4 mt-2">
             <i class="bx bx-book-open fs-2 text-dark me-3"></i>
             <div>
-              <h6 class="fw-bold text-dark mb-1">Günlük konuşma</h6>
-              <small class="text-muted">50 Kart &bull; Başlangıç</small>
+              <h6 class="fw-bold text-dark mb-1 text-truncate" style="max-width: 150px;">{{ deck.title }}</h6>
+              <small class="text-muted">{{ deck.cards.count }} Kart &bull; {{ deck.get_difficulty_level_display|default:"Genel" }}</small>
             </div>
           </div>
-          <button type="button" class="btn btn-light rounded-pill w-100 fw-bold border py-2">Başla</button>
+          <a href="{% url 'deck_detail' deck.id %}" class="btn btn-light rounded-pill w-100 fw-bold border py-2">Başla</a>
         </div>
       </div>
-
-      <div class="col-12 col-md-4 mb-3 mb-md-0">
-        <div class="card shadow-none border h-100 p-3">
-          <div class="d-flex align-items-center mb-4 mt-2">
-            <i class="bx bx-book-open fs-2 text-dark me-3"></i>
-            <div>
-              <h6 class="fw-bold text-dark mb-1">Türkçe Kelimeler</h6>
-              <small class="text-muted">250 Kart &bull; Başlangıç</small>
-            </div>
-          </div>
-          <button type="button" class="btn btn-light rounded-pill w-100 fw-bold border py-2">Başla</button>
-        </div>
+      {% empty %}
+      <div class="col-12">
+        <div class="alert alert-light border">Henüz sistemde deste bulunmuyor.</div>
       </div>
-
-      <div class="col-12 col-md-4">
-        <div class="card shadow-none border h-100 p-3">
-          <div class="d-flex align-items-center mb-4 mt-2">
-            <i class="bx bx-briefcase fs-2 text-dark me-3"></i>
-            <div>
-              <h6 class="fw-bold text-dark mb-1">İş İngilizcesi</h6>
-              <small class="text-muted">250 Kart &bull; Başlangıç</small>
-            </div>
-          </div>
-          <button type="button" class="btn btn-light rounded-pill w-100 fw-bold border py-2">Başla</button>
-        </div>
-      </div>
+      {% endfor %}
     </div>
   </div>
 
@@ -103,29 +84,22 @@
     <div class="card-body p-4">
       <h5 class="fw-bold text-dark mb-4">Son Aktiviteler</h5>
       
+      {% for activity in recent_activities %}
       <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
         <div class="d-flex align-items-center">
-          <i class="bx bxs-check-circle text-success fs-4 me-3"></i>
-          <span class="text-dark">Quiz tamamlandı (Temel İngilizce)</span>
+          <i class="{{ activity.icon }} fs-4 me-3"></i>
+          <span class="text-dark">{{ activity.text }}</span>
         </div>
-        <small class="text-muted">2 saat önce</small>
+        <small class="text-muted">{{ activity.date|timesince }} önce</small>
       </div>
-
-      <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
-        <div class="d-flex align-items-center">
-          <i class="bx bxs-bar-chart-alt-2 text-warning fs-4 me-3"></i>
-          <span class="text-dark">Quiz sonucu: %90 başarı</span>
+      {% empty %}
+      <div class="text-center py-4">
+        <div class="bg-light rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width: 60px; height: 60px;">
+          <i class="bx bx-history fs-2 text-muted"></i>
         </div>
-        <small class="text-muted">Dün</small>
+        <p class="text-muted mb-0">Henüz bir aktiviteniz bulunmuyor. Hadi bir desteye başlayın!</p>
       </div>
-
-      <div class="d-flex justify-content-between align-items-center">
-        <div class="d-flex align-items-center">
-          <i class="bx bxs-book-bookmark text-dark fs-4 me-3"></i>
-          <span class="text-dark">25 yeni kart öğrendin.</span>
-        </div>
-        <small class="text-muted">3 gün önce</small>
-      </div>
+      {% endfor %}
       
     </div>
   </div>
