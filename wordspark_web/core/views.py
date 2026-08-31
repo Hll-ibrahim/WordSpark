@@ -376,18 +376,15 @@ def dashboard_view(request):
         'recent_activities': recent_activities, # Şablona gönderiyoruz
     }
     return render(request, 'dashboard.html', context)
-
 @login_required
 def learn_view(request):
     decks = Deck.objects.filter(
-        visibility='public'
-    ).exclude(
-        creator=request.user
+        Q(visibility='public') | Q(creator=request.user)
     ).select_related(
         'category', 'creator'
     ).annotate(
         card_count=Count('cards', distinct=True)
-    )
+    ).distinct()
     
     context = {'decks': decks}
     return render(request, 'learn.html', context)
@@ -514,15 +511,24 @@ def create_deck_view(request):
     context = {'categories': categories}
     return render(request, 'create_deck.html', context)
 
-
 @login_required
 def create_card_view(request, deck_id=None):
     deck = Deck.objects.filter(id=deck_id, creator=request.user).first() or Deck.objects.filter(creator=request.user).first()
+    
     if request.method == 'POST' and deck:
         front = request.POST.get('front')
         back = request.POST.get('back')
+        example = request.POST.get('example_sentence')
+        tag = request.POST.get('tag') 
+
         if front and back:
-            Card.objects.create(deck=deck, front=front, back=back)
+            Card.objects.create(
+                deck=deck, 
+                front=front, 
+                back=back, 
+                example_sentence=example, 
+                tag=tag
+            )
             messages.success(request, 'Kart başarıyla eklendi!')
             return redirect('create_card_with_id', deck_id=deck.id) if deck_id else redirect('create_card')
             
