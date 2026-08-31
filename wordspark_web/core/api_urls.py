@@ -1,10 +1,12 @@
 from rest_framework.routers import DefaultRouter
+from django.urls import path
 from .views import (
     CategoryViewSet,
     DeckViewSet,
     CardViewSet,
     FavoriteDeckViewSet,
     QuizViewSet,
+    DashboardView,
 )
 
 router = DefaultRouter()
@@ -38,4 +40,10 @@ router.register(
     basename='quiz'
 )
 
-urlpatterns = router.urls 
+urlpatterns = router.urls + [
+    path(
+        'dashboard/',
+        DashboardView.as_view(),
+        name='dashboard'
+    ),
+]

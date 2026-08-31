@@ -17,6 +17,7 @@ import random
 import re
 from rest_framework.permissions import IsAuthenticated,IsAdminUser
 from .permissions import IsOwnerOrReadOnly, IsDeckOwner
+from rest_framework.views import APIView
 from .models import (
     Category,
     Deck,
@@ -50,7 +51,7 @@ from .forms import (
     LoginForm,
     RegisterForm,
 )
-from django.db.models import Count, Exists, OuterRef, Q
+from django.db.models import Count, Exists, OuterRef, Q, F
 from rest_framework.exceptions import PermissionDenied
 from django.http import JsonResponse
 import json
@@ -958,3 +959,236 @@ def save_progress_view(request, card_id):
             return JsonResponse({'status': 'success', 'level': progress.repetition_level})
             
     return JsonResponse({'status': 'error'}, status=400)
+
+
+class DashboardView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        user = request.user
+        first_name = user.first_name
+        learned_card_count = (
+            UserCardProgress.objects
+            .filter(
+                user=user,
+                repetition_level__gt=0
+            )
+            .values('card_id')
+            .distinct()
+            .count()
+        )
+        completed_deck_count = (
+            Deck.objects
+            .filter(cards__isnull=False)
+            .annotate(
+                total_cards=Count(
+                    'cards',
+                    distinct=True
+                ),
+                learned_cards=Count(
+                    'cards',
+                    filter=Q(
+                        cards__user_progress__user=user,
+                        cards__user_progress__repetition_level__gt=0
+                    ),
+                    distinct=True
+                )
+            )
+            .filter(
+                learned_cards=F('total_cards')
+            )
+            .count()
+        )
+        completed_quizzes = (
+            Quiz.objects
+            .filter(
+                user=user,
+                completed_at__isnull=False
+            )
+            .annotate(
+                correct_count=Count(
+                    'answers',
+                    filter=Q(
+                        answers__is_correct=True
+                    ),
+                    distinct=True
+                )
+            )
+        )
+
+        quiz_scores = []
+
+        for quiz in completed_quizzes:
+            if quiz.total_questions > 0:
+                score = (
+                    quiz.correct_count /
+                    quiz.total_questions
+                ) * 100
+
+                quiz_scores.append(score)
+
+        average_quiz_success = (
+            sum(quiz_scores) / len(quiz_scores)
+            if quiz_scores
+            else 0
+        )
+        recent_activity_queryset = (
+            LearningActivity.objects
+            .filter(
+                user=user,
+                deck__isnull=False
+            )
+            .order_by('-activity_at')
+        )
+
+        recent_activity_list = list(
+            recent_activity_queryset[:20]
+        )
+
+        recent_deck_ids = []
+
+        for activity in recent_activity_list:
+            if activity.deck_id not in recent_deck_ids:
+                recent_deck_ids.append(
+                    activity.deck_id
+                )
+
+        continue_deck = None
+
+        if recent_deck_ids:
+            candidate_decks = (
+                Deck.objects
+                .filter(
+                    id__in=recent_deck_ids
+                )
+                .annotate(
+                    total_cards=Count(
+                        'cards',
+                        distinct=True
+                    ),
+                    learned_cards=Count(
+                        'cards',
+                        filter=Q(
+                            cards__user_progress__user=user,
+                            cards__user_progress__repetition_level__gt=0
+                        ),
+                        distinct=True
+                    )
+                )
+            )
+
+            candidate_map = {
+                deck.id: deck
+                for deck in candidate_decks
+            }
+
+            for deck_id in recent_deck_ids:
+                deck = candidate_map.get(deck_id)
+
+                if not deck:
+                    continue
+
+                if (
+                    deck.total_cards > 0
+                    and deck.learned_cards < deck.total_cards
+                ):
+                    completion_percentage = (
+                        deck.learned_cards /
+                        deck.total_cards
+                    ) * 100
+
+                    continue_deck = {
+                        'id': deck.id,
+                        'title': deck.title,
+                        'difficulty_level': deck.difficulty_level,
+                        'total_cards': deck.total_cards,
+                        'completion_percentage': round(
+                            completion_percentage,
+                            2
+                        ),
+                    }
+
+                    break
+
+        popular_decks_queryset = (
+            Deck.objects
+            .filter(
+                visibility='public'
+            )
+            .annotate(
+                card_count=Count(
+                    'cards',
+                    distinct=True
+                ),
+                favorite_count=Count(
+                    'favorited_by',
+                    distinct=True
+                )
+            )
+            .order_by(
+                '-favorite_count',
+                '-created_at'
+            )[:3]
+        )
+
+        popular_decks = [
+            {
+                'id': deck.id,
+                'title': deck.title,
+                'card_count': deck.card_count,
+                'difficulty_level': deck.difficulty_level,
+            }
+            for deck in popular_decks_queryset
+        ]
+
+        activity_messages = {
+            'deck_completed': 'Deste tamamlandı',
+            'quiz_completed': 'Quiz tamamlandı',
+            'cards_learned': 'Kartlar öğrenildi',
+        }
+
+        recent_activities_queryset = (
+            LearningActivity.objects
+            .filter(user=user)
+            .select_related('deck')
+            .order_by('-activity_at')[:3]
+        )
+
+        recent_activities = []
+
+        for activity in recent_activities_queryset:
+            recent_activities.append({
+                'activity_type': activity.activity_type,
+                'message': activity_messages.get(
+                    activity.activity_type,
+                    'Aktivite gerçekleştirildi'
+                ),
+                'deck_id': activity.deck_id,
+                'deck_title': (
+                    activity.deck.title
+                    if activity.deck
+                    else None
+                ),
+                'activity_at': activity.activity_at,
+            })
+
+        return Response({
+            'user': {
+                'first_name': first_name,
+            },
+
+            'statistics': {
+                'completed_decks': completed_deck_count,
+                'learned_cards': learned_card_count,
+                'average_quiz_success': round(
+                    average_quiz_success,
+                    2
+                ),
+            },
+
+            'continue_learning': continue_deck,
+
+            'popular_decks': popular_decks,
+
+            'recent_activities': recent_activities,
+        })
