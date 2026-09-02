@@ -67,7 +67,26 @@
   <div class="d-flex flex-wrap gap-3 mb-5">
     <a href="{% url 'flashcard' deck.id %}" class="btn btn-outline-secondary rounded-pill flex-grow-1 py-2">Öğrenmeye Başla</a>
    <a href="{% url 'quiz_question' %}?deck_id={{ deck.id }}" class="btn btn-outline-secondary rounded-pill flex-grow-1 py-2">Quiz Başlat</a>
-    <button type="button" class="btn btn-outline-secondary rounded-pill flex-grow-1 py-2">Favorilere Ekle</button>
+    <button
+      type="button"
+      id="favoriteDeckButton"
+      class="btn btn-outline-secondary rounded-pill flex-grow-1 py-2"
+      data-deck-id="{{ deck.id }}"
+      data-is-favorited="{{ is_favorited|yesno:'true,false' }}"
+    >
+      <i
+        id="favoriteDeckIcon"
+        class="bx {% if is_favorited %}bxs-heart text-dark{% else %}bx-heart text-muted{% endif %} me-1"
+      ></i>
+
+    <span id="favoriteDeckText">
+        {% if is_favorited %}
+            Favorilerden Çıkar
+        {% else %}
+            Favorilere Ekle
+        {% endif %}
+    </span>
+</button>
     
     {% if is_owner %}
     <a href="{% url 'create_card_with_id' deck.id %}" class="btn btn-primary rounded-pill flex-grow-1 py-2 d-flex justify-content-center align-items-center">
@@ -83,16 +102,47 @@
 
   <div class="row">
     {% for card in preview_cards %}
-    <div class="col-12 col-md-4 mb-3">
-      <div class="card shadow-none border text-center h-100 p-4">
-        <small class="text-muted mb-2">Kart {{ forloop.counter }}</small>
-        <h4 class="fw-bold text-dark mb-1">{{ card.front_word|default:card.front }}</h4> 
+<div class="col-12 col-md-4 mb-3">
+
+    <div class="card shadow-none border text-center h-100 p-4">
+
+        <div class="d-flex justify-content-between align-items-center mb-2">
+
+            <small class="text-muted">
+                Kart {{ forloop.counter }}
+            </small>
+
+            <button
+                type="button"
+                class="btn p-0 border-0 bg-transparent favorite-card-btn"
+                data-card-id="{{ card.id }}"
+                title="{% if card.is_favorited %}Favorilerden çıkar{% else %}Favorilere ekle{% endif %}"
+            >
+                <i
+                    class="bx {% if card.is_favorited %}bxs-heart text-dark{% else %}bx-heart text-muted{% endif %} fs-5"
+                ></i>
+            </button>
+
+        </div>
+
+        <h4 class="fw-bold text-dark mb-1">
+            {{ card.front_word|default:card.front }}
+        </h4>
+
         <hr class="my-2">
-        <small class="text-muted mb-2 mt-2 d-block">Arkası</small>
-        <h5 class="fw-bold text-dark mb-1">{{ card.back_word|default:card.back }}</h5>
-      </div>
+
+        <small class="text-muted mb-2 mt-2 d-block">
+            Arkası
+        </small>
+
+        <h5 class="fw-bold text-dark mb-1">
+            {{ card.back_word|default:card.back }}
+        </h5>
+
     </div>
-    {% empty %}
+
+</div>
+{% empty %}
     <div class="col-12">
       <div class="alert alert-light border text-center py-4">
         Bu destede henüz kart bulunmuyor.
@@ -102,4 +152,176 @@
   </div>
 
 </div>
+{% endblock %}
+{% block scripts %}
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    const favoriteButton = document.getElementById('favoriteDeckButton');
+
+    if (!favoriteButton) {
+        return;
+    }
+
+    const favoriteIcon = document.getElementById('favoriteDeckIcon');
+    const favoriteText = document.getElementById('favoriteDeckText');
+
+    const deckId = favoriteButton.dataset.deckId;
+
+    document.querySelectorAll('.favorite-card-btn').forEach(button => {
+
+    button.addEventListener('click', async function (event) {
+
+        event.preventDefault();
+        event.stopPropagation();
+
+        const cardId = this.dataset.cardId;
+        const icon = this.querySelector('i');
+
+        try {
+
+            const response = await fetch(
+                `/api/cards/${cardId}/favorite/`,
+                {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': getCookie('csrftoken')
+                    }
+                }
+            );
+
+            if (!response.ok) {
+                throw new Error('Favori işlemi başarısız.');
+            }
+
+            const data = await response.json();
+
+            if (data.is_favorited) {
+
+                icon.classList.remove(
+                    'bx-heart',
+                    'text-muted'
+                );
+
+                icon.classList.add(
+                    'bxs-heart',
+                    'text-dark'
+                );
+
+                this.title = 'Favorilerden çıkar';
+
+            } else {
+
+                icon.classList.remove(
+                    'bxs-heart',
+                    'text-dark'
+                );
+
+                icon.classList.add(
+                    'bx-heart',
+                    'text-muted'
+                );
+
+                this.title = 'Favorilere ekle';
+            }
+
+        } catch (error) {
+
+            console.error(
+                'Favori kart hatası:',
+                error
+            );
+
+            alert(
+                'Favori işlemi sırasında bir hata oluştu.'
+            );
+        }
+    });
+
+});
+    function getCookie(name) {
+        let cookieValue = null;
+
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+
+                if (
+                    cookie.substring(0, name.length + 1) ===
+                    name + '='
+                ) {
+                    cookieValue = decodeURIComponent(
+                        cookie.substring(name.length + 1)
+                    );
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+    favoriteButton.addEventListener('click', async function () {
+
+        try {
+            const response = await fetch(
+                `/api/decks/${deckId}/favorite/`,
+                {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': getCookie('csrftoken')
+                    }
+                }
+            );
+
+            if (!response.ok) {
+                throw new Error('Favori işlemi başarısız.');
+            }
+
+            const data = await response.json();
+
+            if (data.is_favorited) {
+
+                favoriteIcon.classList.remove(
+                    'bx-heart',
+                    'text-muted'
+                );
+
+                favoriteIcon.classList.add(
+                    'bxs-heart',
+                    'text-dark'
+                );
+
+                favoriteText.textContent =
+                    'Favorilerden Çıkar';
+
+            } else {
+                favoriteIcon.classList.remove(
+                    'bxs-heart',
+                    'text-dark'
+                );
+
+                favoriteIcon.classList.add(
+                    'bx-heart',
+                    'text-muted'
+                );
+
+                favoriteText.textContent =
+                    'Favorilere Ekle';
+            }
+        } catch (error) {
+
+            console.error(
+                'Favori deste hatası:',
+                error
+            );
+
+            alert(
+                'Favori işlemi sırasında bir hata oluştu.'
+            );
+        }
+    });
+});
+</script>
 {% endblock %}

@@ -6,7 +6,7 @@ from .views import (
     VerifyEmailView,
     ResendVerificationCodeView,
     UserLogoutView,
-    
+    favorites_view,
     my_decks_view,
     create_deck_view,
     learn_view,
@@ -38,4 +38,5 @@ urlpatterns = [
     path('quiz/summary/', quiz_summary_view, name='quiz_summary'),
     path('deck/card/<int:card_id>/progress/', save_progress_view, name='save_progress'),
     path('deck/card/create/<int:deck_id>/', create_card_view, name='create_card_with_id'),
+    path('favorites/', favorites_view, name='favorites'),
 ]

@@ -44,8 +44,20 @@
             </div>
           </div>
           <div class="d-flex align-items-center">
-            <i class="bx bxs-heart fs-4 text-muted me-3" style="cursor: pointer;"></i>
-            <a href="{% url 'deck_detail' deck.id %}" class="btn btn-secondary rounded-pill btn-sm px-4">
+
+            <button
+              type="button"
+              class="btn p-0 border-0 bg-transparent favorite-deck-btn me-3"
+              data-deck-id="{{ deck.id }}"
+              title="Favorilere ekle"
+            >
+              <i class="bx {% if deck.is_favorited %}bxs-heart text-dark{% else %}bx-heart text-muted{% endif %} fs-4"></i>
+            </button>
+
+            <a
+              href="{% url 'deck_detail' deck.id %}"
+              class="btn btn-secondary rounded-pill btn-sm px-4"
+            >
               İncele &rarr;
             </a>
           </div>
@@ -67,6 +79,29 @@
   const searchInput = document.getElementById('learn-search-input');
   const listTitle = document.getElementById('list-title');
 
+function getCookie(name) {
+    let cookieValue = null;
+
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+
+            if (
+                cookie.substring(0, name.length + 1) ===
+                (name + '=')
+            ) {
+                cookieValue = decodeURIComponent(
+                    cookie.substring(name.length + 1)
+                );
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+
   function applyFilters() {
     const activeBtn = document.querySelector('.filter-btn.btn-secondary');
     const filterValue = activeBtn.getAttribute('data-filter');
@@ -86,7 +121,6 @@
       } else if (filterValue === 'creator-me') {
         if (item.getAttribute('data-creator') === 'me') matchesFilter = true;
       }
-
 
       const title = item.querySelector('h5').textContent.toLocaleLowerCase('tr-TR');
       const matchesSearch = title.includes(searchTerm);
@@ -113,5 +147,48 @@
     });
   });
   searchInput.addEventListener('input', applyFilters);
+
+document.querySelectorAll('.favorite-deck-btn').forEach(button => {
+    button.addEventListener('click', async function () {
+
+        const deckId = this.dataset.deckId;
+        const icon = this.querySelector('i');
+
+        try {
+            const response = await fetch(
+                `/api/decks/${deckId}/favorite/`,
+                {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': getCookie('csrftoken')
+                    }
+                }
+            );
+
+            if (!response.ok) {
+                throw new Error('Favori işlemi başarısız.');
+            }
+
+            const data = await response.json();
+
+            if (data.is_favorited) {
+
+                icon.classList.remove('bx-heart', 'text-muted');
+                icon.classList.add('bxs-heart', 'text-dark');
+
+            } else {
+
+                icon.classList.remove('bxs-heart', 'text-dark');
+                icon.classList.add('bx-heart', 'text-muted');
+
+            }
+        } catch (error) {
+
+            console.error('Favori deste hatası:', error);
+            alert('Favori işlemi sırasında bir hata oluştu.');
+        }
+    });
+
+});
 </script>
 {% endblock %}

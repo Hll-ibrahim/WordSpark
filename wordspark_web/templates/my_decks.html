@@ -37,8 +37,18 @@
           </a>
 
           <div class="d-flex align-items-center">
-            <i class="bx bxs-heart fs-4 text-dark me-3" style="cursor: pointer;"></i>
-            
+
+            <button
+              type="button"
+              class="btn p-0 border-0 bg-transparent favorite-deck-btn me-3"
+              data-deck-id="{{ deck.id }}"
+              title="Favorilere ekle"
+            >
+              <i
+                class="bx {% if deck.is_favorited %}bxs-heart text-dark{% else %}bx-heart text-muted{% endif %} fs-4"
+              ></i>
+            </button>
+
             <div class="dropdown">
               <button class="btn p-0 text-dark border-0 bg-transparent" type="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                 <i class="bx bx-dots-vertical-rounded fs-4"></i>
@@ -306,6 +316,67 @@
     }
     return cookieValue;
   }
+
+  document.querySelectorAll('.favorite-deck-btn').forEach(button => {
+    button.addEventListener('click', async function (event) {
+
+        event.preventDefault();
+        event.stopPropagation();
+
+        const deckId = this.dataset.deckId;
+        const icon = this.querySelector('i');
+
+        try {
+            const response = await fetch(
+                `/api/decks/${deckId}/favorite/`,
+                {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': getCookie('csrftoken')
+                    }
+                }
+            );
+            if (!response.ok) {
+                throw new Error('Favori işlemi başarısız.');
+            }
+
+            const data = await response.json();
+
+            if (data.is_favorited) {
+
+                icon.classList.remove(
+                    'bx-heart',
+                    'text-muted'
+                );
+
+                icon.classList.add(
+                    'bxs-heart',
+                    'text-dark'
+                );
+
+                this.title = 'Favorilerden çıkar';
+
+            } else {
+                icon.classList.remove(
+                    'bxs-heart',
+                    'text-dark'
+                );
+
+                icon.classList.add(
+                    'bx-heart',
+                    'text-muted'
+                );
+
+                this.title = 'Favorilere ekle';
+            }
+        } catch (error) {
+
+            console.error('Favori deste hatası:', error);
+            alert('Favori işlemi sırasında bir hata oluştu.');
+        }
+    });
+
+});
 </script>
 {% endblock %}
 

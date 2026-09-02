@@ -74,9 +74,62 @@
       
       {% for card in cards %}
       <div class="row align-items-center mb-3 border-bottom pb-2" id="card-row-{{ card.id }}">
-        <div class="col-5 text-dark fs-5">{{ card.front }}</div>
-        <div class="col-5 text-dark fs-5">{{ card.back }}</div>
-        <div class="col-2 text-end">
+
+    <div class="col-5 text-dark fs-5">
+        {{ card.front }}
+    </div>
+
+    <div class="col-4 text-dark fs-5">
+        {{ card.back }}
+    </div>
+
+    <div class="col-3 text-end d-flex justify-content-end align-items-center">
+
+        <button
+            type="button"
+            class="btn p-0 border-0 bg-transparent favorite-card-btn me-3"
+            data-card-id="{{ card.id }}"
+            title="{% if card.is_favorited %}Favorilerden çıkar{% else %}Favorilere ekle{% endif %}"
+        >
+            <i
+                class="bx {% if card.is_favorited %}bxs-heart text-dark{% else %}bx-heart text-muted{% endif %} fs-4"
+            ></i>
+        </button>
+
+        <div class="dropdown">
+            <button
+                class="btn p-0 text-dark border-0 bg-transparent shadow-none"
+                type="button"
+                data-bs-toggle="dropdown"
+                aria-haspopup="true"
+                aria-expanded="false"
+            >
+                <i class="bx bx-dots-vertical-rounded fs-4"></i>
+            </button>
+
+            <div class="dropdown-menu dropdown-menu-end">
+
+                <a
+                    class="dropdown-item"
+                    href="javascript:void(0);"
+                    onclick="editCard({{ card.id }})"
+                >
+                    <i class="bx bx-edit-alt me-1"></i> Düzenle
+                </a>
+
+                <a
+                    class="dropdown-item text-danger"
+                    href="javascript:void(0);"
+                    onclick="openDeleteCardModal({{ card.id }})"
+                >
+                    <i class="bx bx-trash me-1"></i> Sil
+                </a>
+
+            </div>
+        </div>
+
+    </div>
+</div>
           <div class="dropdown">
             <button class="btn p-0 text-dark border-0 bg-transparent shadow-none" type="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
               <i class="bx bx-dots-vertical-rounded fs-4"></i>
@@ -94,11 +147,11 @@
       </div>
       {% empty %}
       <p class="text-muted">Henüz bu deste için kart eklenmemiş.</p>
+
       {% endfor %}
       
     </div>
   </div>
-
 </div>
 <div class="modal fade" id="editCardModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
@@ -175,13 +228,78 @@
     }
     return cookieValue;
   }
+  document.querySelectorAll('.favorite-card-btn').forEach(button => {
 
+    button.addEventListener('click', async function (event) {
+
+        event.preventDefault();
+        event.stopPropagation();
+
+        const cardId = this.dataset.cardId;
+        const icon = this.querySelector('i');
+
+        try {
+            const response = await fetch(
+                `/api/cards/${cardId}/favorite/`,
+                {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': getCookie('csrftoken')
+                    }
+                }
+            );
+
+            if (!response.ok) {
+                throw new Error('Favori işlemi başarısız.');
+            }
+            const data = await response.json();
+
+            if (data.is_favorited) {
+
+                icon.classList.remove(
+                    'bx-heart',
+                    'text-muted'
+                );
+
+                icon.classList.add(
+                    'bxs-heart',
+                    'text-dark'
+                );
+
+                this.title = 'Favorilerden çıkar';
+
+            } else {
+                icon.classList.remove(
+                    'bxs-heart',
+                    'text-dark'
+                );
+
+                icon.classList.add(
+                    'bx-heart',
+                    'text-muted'
+                );
+
+                this.title = 'Favorilere ekle';
+            }
+        } catch (error) {
+
+            console.error(
+                'Favori kart hatası:',
+                error
+            );
+
+            alert(
+                'Favori işlemi sırasında bir hata oluştu.'
+            );
+        }
+    });
+
+});
   function openDeleteCardModal(cardId) {
     document.getElementById('deleteCardId').value = cardId;
     const deleteModal = new bootstrap.Modal(document.getElementById('deleteCardModal'));
     deleteModal.show();
   }
-
   document.getElementById('confirmDeleteCardBtn').addEventListener('click', async function() {
     const cardId = document.getElementById('deleteCardId').value;
     try {

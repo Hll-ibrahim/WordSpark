@@ -159,6 +159,11 @@ class CategoryViewSet(viewsets.ModelViewSet):
 class DeckViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated, IsOwnerOrReadOnly]
 
+    def get_permissions(self):
+        if self.action == 'favorite':
+            return [IsAuthenticated()]
+        return [permission() for permission in self.permission_classes]
+    
     def get_serializer_class(self):
         if self.action == 'retrieve':
             return DeckDetailSerializer
@@ -180,6 +185,26 @@ class DeckViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         serializer.save(creator=self.request.user)
         
+        
+    @action(detail=True, methods=['post'])
+    def favorite(self, request, pk=None):
+        deck = self.get_object()
+
+        favorite, created = FavoriteDeck.objects.get_or_create(
+            user=request.user,
+            deck=deck
+        )
+
+        if not created:
+            favorite.delete()
+            is_favorited = False
+        else:
+            is_favorited = True
+
+        return Response({
+            'deck_id': deck.id,
+            'is_favorited': is_favorited
+        })      
     @action(detail=True, methods=['get'], url_path='summary')
     def summary(self, request, pk=None):
         deck = self.get_object()
@@ -282,6 +307,7 @@ class FavoriteDeckViewSet(ListModelMixin, CreateModelMixin, DestroyModelMixin, v
             .annotate(
                 card_count=Count('deck__cards', distinct=True)
             )
+            .order_by('-id')
         )
 
     def get_serializer_class(self):
@@ -407,39 +433,69 @@ def dashboard_view(request):
         'last_studied_deck': last_studied_deck,
         'last_deck_progress': last_deck_progress,
         'popular_decks': popular_decks,
-        'recent_activities': recent_activities, # Şablona gönderiyoruz
+        'recent_activities': recent_activities, 
     }
     return render(request, 'dashboard.html', context)
+
 @login_required
 def learn_view(request):
-    decks = Deck.objects.filter(
-        Q(visibility='public') | Q(creator=request.user)
-    ).select_related(
-        'category', 'creator'
-    ).annotate(
-        card_count=Count('cards', distinct=True)
-    ).distinct()
-    
+    decks = (
+        Deck.objects
+        .filter(
+            Q(visibility='public') | Q(creator=request.user)
+        )
+        .select_related('category', 'creator')
+        .annotate(
+            card_count=Count('cards', distinct=True),
+            is_favorited=Exists(
+                FavoriteDeck.objects.filter(
+                    deck=OuterRef('pk'),
+                    user=request.user
+                )
+            )
+        )
+        .distinct()
+    )
+
     context = {'decks': decks}
     return render(request, 'learn.html', context)
 
 @login_required
 def deck_detail_view(request, pk=None):
     deck = Deck.objects.filter(pk=pk).first() if pk else Deck.objects.first()
-    is_owner = deck and deck.creator == request.user
-    card_count = deck.cards.count() if deck else 0
+
+    if not deck:
+        return redirect('learn')
+
+    is_owner = deck.creator == request.user
+    card_count = deck.cards.count()
     estimated_time = card_count * 2
-    preview_cards = deck.cards.all()[:3] if deck else []
-    
+    preview_cards = (
+    deck.cards
+    .annotate(
+        is_favorited=Exists(
+            FavoriteCard.objects.filter(
+                user=request.user,
+                card=OuterRef('pk')
+            )
+        )
+    )[:3]
+)
+    is_favorited = FavoriteDeck.objects.filter(
+        user=request.user,
+        deck=deck
+    ).exists()
+
     context = {
         'deck': deck,
         'is_owner': is_owner,
         'card_count': card_count,
         'estimated_time': estimated_time,
-        'preview_cards': preview_cards
-    } 
-    return render(request, 'deck_detail.html', context)
+        'preview_cards': preview_cards,
+        'is_favorited': is_favorited,
+    }
 
+    return render(request, 'deck_detail.html', context)
 
 @login_required
 def flashcard_view(request, deck_id, only_unknown=False):
@@ -515,13 +571,28 @@ def quiz_summary_view(request):
     }
     return render(request, 'quiz_summary.html', context)
 
-
 @login_required
 def my_decks_view(request):
-    decks = Deck.objects.filter(creator=request.user).select_related('category')
+    decks = (
+        Deck.objects
+        .filter(creator=request.user)
+        .select_related('category')
+        .annotate(
+            is_favorited=Exists(
+                FavoriteDeck.objects.filter(
+                    user=request.user,
+                    deck=OuterRef('pk')
+                )
+            )
+        )
+    )
+
     context = {'decks': decks}
     return render(request, 'my_decks.html', context)
 
+@login_required
+def favorites_view(request):
+    return render(request, 'favorites.html')
 
 @login_required
 def create_deck_view(request):
@@ -566,7 +637,19 @@ def create_card_view(request, deck_id=None):
             messages.success(request, 'Kart başarıyla eklendi!')
             return redirect('create_card_with_id', deck_id=deck.id) if deck_id else redirect('create_card')
             
-    cards = deck.cards.all() if deck else []
+    cards = (
+    deck.cards
+    .annotate(
+        is_favorited=Exists(
+            FavoriteCard.objects.filter(
+                user=request.user,
+                card=OuterRef('pk')
+            )
+        )
+    )
+    if deck
+    else []
+)
     context = {'deck': deck, 'cards': cards}
     return render(request, 'create_card.html', context)
 
