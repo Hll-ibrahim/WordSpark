@@ -3,7 +3,6 @@ from datetime import timedelta
 import json
 import random
 import re
-
 from django.db import models
 from django.db.models import Count, Exists, OuterRef, Q, F
 from django.contrib import messages
@@ -34,7 +33,7 @@ from .models import (
 from .serializers import (
     CategorySerializer, DeckListSerializer, DeckDetailSerializer,
     CardSerializer, CardSummarySerializer, FavoriteDeckSerializer,
-    QuizSerializer,
+    QuizSerializer,FavoriteDeckListSerializer,FavoriteCardSerializer,FavoriteCardListSerializer,
 )
 from .forms import EmailVerificationForm, LoginForm, RegisterForm
 
@@ -276,7 +275,42 @@ class FavoriteDeckViewSet(ListModelMixin, CreateModelMixin, DestroyModelMixin, v
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        return FavoriteDeck.objects.filter(user=self.request.user).select_related('deck')
+        return (
+            FavoriteDeck.objects
+            .filter(user=self.request.user)
+            .select_related('deck')
+            .annotate(
+                card_count=Count('deck__cards', distinct=True)
+            )
+        )
+
+    def get_serializer_class(self):
+        if self.action == 'list':
+            return FavoriteDeckListSerializer
+        return FavoriteDeckSerializer
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
+        
+class FavoriteCardViewSet(
+    ListModelMixin,
+    CreateModelMixin,
+    DestroyModelMixin,
+    viewsets.GenericViewSet
+):
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return (
+            FavoriteCard.objects
+            .filter(user=self.request.user)
+            .select_related('card', 'card__deck')
+        )
+
+    def get_serializer_class(self):
+        if self.action == 'list':
+            return FavoriteCardListSerializer
+        return FavoriteCardSerializer
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)

@@ -5,6 +5,7 @@ from .views import (
     DeckViewSet,
     CardViewSet,
     FavoriteDeckViewSet,
+    FavoriteCardViewSet,
     QuizViewSet,
     DashboardView,
 )
@@ -33,6 +34,11 @@ router.register(
     r'favorite-decks',
     FavoriteDeckViewSet,
     basename='favorite-deck'
+)
+router.register(
+    r'favorite-cards',
+    FavoriteCardViewSet,
+    basename='favorite-card'
 )
 router.register(
     r'quizzes',
