@@ -4,7 +4,7 @@ import json
 import random
 import re
 from django.db import models
-from django.db.models import Count, Exists, OuterRef, Q, F
+from django.db.models import Count, Exists, OuterRef, Q, F, Sum, Avg
 from django.contrib import messages
 from django.contrib.auth.views import LoginView, LogoutView
 from django.contrib.auth.decorators import login_required
@@ -28,12 +28,12 @@ from .permissions import IsOwnerOrReadOnly, IsDeckOwner
 from .models import (
     Category, Deck, Card, FavoriteDeck, FavoriteCard,
     UserCardProgress, EmailVerification, User, Quiz,
-    QuizQuestion, QuizAnswer, LearningActivity,
+    QuizQuestion, QuizAnswer, LearningActivity, StudySession
 )
 from .serializers import (
     CategorySerializer, DeckListSerializer, DeckDetailSerializer,
     CardSerializer, CardSummarySerializer, FavoriteDeckSerializer,
-    QuizSerializer,FavoriteDeckListSerializer,FavoriteCardSerializer,FavoriteCardListSerializer,
+    QuizSerializer, FavoriteDeckListSerializer, FavoriteCardSerializer, FavoriteCardListSerializer,
 )
 from .forms import EmailVerificationForm, LoginForm, RegisterForm
 
@@ -185,7 +185,6 @@ class DeckViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         serializer.save(creator=self.request.user)
         
-        
     @action(detail=True, methods=['post'])
     def favorite(self, request, pk=None):
         deck = self.get_object()
@@ -205,6 +204,7 @@ class DeckViewSet(viewsets.ModelViewSet):
             'deck_id': deck.id,
             'is_favorited': is_favorited
         })      
+
     @action(detail=True, methods=['get'], url_path='summary')
     def summary(self, request, pk=None):
         deck = self.get_object()
@@ -318,12 +318,7 @@ class FavoriteDeckViewSet(ListModelMixin, CreateModelMixin, DestroyModelMixin, v
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
         
-class FavoriteCardViewSet(
-    ListModelMixin,
-    CreateModelMixin,
-    DestroyModelMixin,
-    viewsets.GenericViewSet
-):
+class FavoriteCardViewSet(ListModelMixin, CreateModelMixin, DestroyModelMixin, viewsets.GenericViewSet):
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
@@ -809,6 +804,14 @@ class QuizViewSet(viewsets.ModelViewSet):
             }
         )
 
+        StudySession.objects.create(
+            user=request.user,
+            deck=quiz.deck,
+            duration_minutes=total_questions * 1,
+            success_rate=success_rate,
+            cards_learned=correct_count
+        )
+
         return Response({
             'quiz_id': quiz.id,
             'total_questions': total_questions,
@@ -840,9 +843,84 @@ def save_progress_view(request, card_id):
             else:
                 progress.repetition_level = 0
             progress.save()
+            
+            StudySession.objects.create(
+                user=request.user,
+                deck=card.deck,
+                duration_minutes=1,
+                success_rate=100.0 if is_known else 0.0,
+                cards_learned=1 if is_known else 0
+            )
+
             return JsonResponse({'status': 'success', 'level': progress.repetition_level})
     return JsonResponse({'status': 'error'}, status=400)
 
+@login_required
+def progress_view(request):
+    user = request.user
+    sessions = StudySession.objects.filter(user=user)
+
+    learned_decks_count = sessions.values('deck').distinct().count()
+    avg_success = sessions.aggregate(Avg('success_rate'))['success_rate__avg'] or 0
+    total_minutes = sessions.aggregate(Sum('duration_minutes'))['duration_minutes__sum'] or 0
+    
+    total_hours = total_minutes // 60
+    remaining_minutes = total_minutes % 60
+
+    today = timezone.localtime().date()
+    start_of_week = today - timedelta(days=today.weekday()) 
+
+    weekly_minutes = [0, 0, 0, 0, 0, 0, 0]
+
+    for i in range(7):
+        current_day = start_of_week + timedelta(days=i)
+        day_sessions = sessions.filter(created_at__date=current_day)
+        day_total = day_sessions.aggregate(Sum('duration_minutes'))['duration_minutes__sum'] or 0
+        weekly_minutes[i] = day_total
+
+    recent_activities_qs = sessions.select_related('deck').order_by('-created_at')
+    recent_activities = []
+    seen_decks = set()
+    
+    today_start = timezone.localtime().replace(hour=0, minute=0, second=0, microsecond=0)
+
+    for session in recent_activities_qs:
+        if session.deck_id not in seen_decks:
+            daily_cards = sessions.filter(
+                deck=session.deck, 
+                created_at__gte=today_start
+            ).aggregate(Sum('cards_learned'))['cards_learned__sum'] or session.cards_learned
+
+            total_cards = session.deck.cards.count()
+            learned_cards_total = UserCardProgress.objects.filter(
+                user=user, 
+                card__deck=session.deck, 
+                repetition_level__gt=0
+            ).count()
+            
+            is_completed = (total_cards > 0 and learned_cards_total >= total_cards)
+
+            recent_activities.append({
+                'deck': session.deck,
+                'cards_learned': daily_cards,
+                'created_at': session.created_at,
+                'is_completed': is_completed
+            })
+            seen_decks.add(session.deck_id)
+        
+        if len(recent_activities) >= 5:
+            break
+
+    context = {
+        'learned_decks_count': learned_decks_count,
+        'avg_success': round(avg_success),
+        'total_hours': total_hours,
+        'remaining_minutes': remaining_minutes,
+        'weekly_minutes': weekly_minutes,
+        'recent_activities': recent_activities,
+    }
+    
+    return render(request, 'progress.html', context)
 
 class DashboardView(APIView):
     permission_classes = [IsAuthenticated]

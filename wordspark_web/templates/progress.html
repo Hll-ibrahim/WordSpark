@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<div class="container-xxl flex-grow-1 container-p-y">
+  
+  <div class="mb-5">
+    <h2 class="fw-bold mb-2 text-dark">İlerleme</h2>
+    <p class="text-muted fs-6">Öğrenme performansınızı ve ilerlemenizi takip edin.</p>
+  </div>
+
+  <div class="row mb-5 g-4">
+    <div class="col-md-4">
+      <div class="card shadow-none border h-100" style="border-radius: 16px;">
+        <div class="card-body py-4">
+          <h2 class="fw-bold text-dark mb-1">{{ learned_decks_count }}</h2>
+          <span class="text-muted">Öğrenilen Desteler</span>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card shadow-none border h-100" style="border-radius: 16px;">
+        <div class="card-body py-4">
+          <h2 class="fw-bold text-dark mb-1">{{ avg_success }}%</h2>
+          <span class="text-muted">Quiz Başarısı</span>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card shadow-none border h-100" style="border-radius: 16px;">
+        <div class="card-body py-4">
+          <h2 class="fw-bold text-dark mb-1">
+            {% if total_hours > 0 %}{{ total_hours }} sa {% endif %}{{ remaining_minutes }} dk
+          </h2>
+          <span class="text-muted">Toplam Çalışma</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h4 class="fw-bold mb-3 text-dark">Öğrenme Aktivitesi</h4>
+  <div class="card shadow-none border mb-5" style="border-radius: 16px;">
+    <div class="card-body p-4">
+      <div class="row align-items-center">
+        
+        <div class="col-md-3 mb-4 mb-md-0">
+          <ul class="list-unstyled mb-0 fs-5">
+            <li class="d-flex justify-content-between mb-2"><span class="text-dark">Pazartesi</span> <span class="fw-bold">{{ weekly_minutes.0 }} dk</span></li>
+            <li class="d-flex justify-content-between mb-2"><span class="text-dark">Salı</span> <span class="fw-bold">{{ weekly_minutes.1 }} dk</span></li>
+            <li class="d-flex justify-content-between mb-2"><span class="text-dark">Çarşamba</span> <span class="fw-bold">{{ weekly_minutes.2 }} dk</span></li>
+            <li class="d-flex justify-content-between mb-2"><span class="text-dark">Perşembe</span> <span class="fw-bold">{{ weekly_minutes.3 }} dk</span></li>
+            <li class="d-flex justify-content-between mb-2"><span class="text-dark">Cuma</span> <span class="fw-bold">{{ weekly_minutes.4 }} dk</span></li>
+            <li class="d-flex justify-content-between mb-2"><span class="text-dark">Cumartesi</span> <span class="fw-bold">{{ weekly_minutes.5 }} dk</span></li>
+            <li class="d-flex justify-content-between"><span class="text-dark">Pazar</span> <span class="fw-bold">{{ weekly_minutes.6 }} dk</span></li>
+          </ul>
+        </div>
+        
+        <div class="col-md-9" style="position: relative; height:300px;">
+          <canvas id="activityChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h4 class="fw-bold mb-3 text-dark">Son Öğrenilenler</h4>
+  <div class="card shadow-none border" style="border-radius: 16px;">
+    <div class="card-body p-0">
+      
+      {% for activity in recent_activities %}
+      <div class="d-flex align-items-start justify-content-between p-4 {% if not forloop.last %}border-bottom{% endif %}">
+        <div class="d-flex align-items-start">
+          <i class="bx bx-book-bookmark fs-3 text-dark me-3 mt-1"></i>
+          <div>
+            <h6 class="mb-1 text-dark fw-bold">
+              {% if activity.is_completed %}
+                {{ activity.deck.title }} destesini tamamladın.
+              {% else %}
+                {{ activity.deck.title }}
+              {% endif %}
+            </h6>
+            <small class="text-muted">{{ activity.cards_learned }} kart öğrenildi</small>
+          </div>
+        </div>
+        <span class="text-muted small">{{ activity.created_at|timesince }} önce</span>
+      </div>
+      {% empty %}
+      <div class="p-4 text-center text-muted">
+        Henüz bir öğrenme geçmişin bulunmuyor. Hadi öğrenmeye başla!
+      </div>
+      {% endfor %}
+
+    </div>
+  </div>
+
+</div>
+
+<script>
+  document.addEventListener("DOMContentLoaded", function() {
+    const ctx = document.getElementById('activityChart').getContext('2d');
+    
+    const chartData = {{ weekly_minutes|safe }};
+    
+    new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'],
+        datasets: [{
+          label: 'Çalışma Süresi (dk)',
+          data: chartData,
+          backgroundColor: '#696cff',
+          borderRadius: 8,
+          barThickness: 30
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            display: false
+          }
+        },
+        scales: {
+          y: {
+            beginAtZero: true,
+            grid: {
+              borderDash: [5, 5]
+            }
+          },
+          x: {
+            grid: {
+              display: false
+            }
+          }
+        }
+      }
+    });
+  });
+</script>
+{% endblock %}

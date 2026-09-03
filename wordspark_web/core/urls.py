@@ -1,4 +1,5 @@
 from django.urls import path
+from . import views
 from .views import (
     dashboard_view,
     RegisterView,
@@ -39,4 +40,5 @@ urlpatterns = [
     path('deck/card/<int:card_id>/progress/', save_progress_view, name='save_progress'),
     path('deck/card/create/<int:deck_id>/', create_card_view, name='create_card_with_id'),
     path('favorites/', favorites_view, name='favorites'),
+    path('ilerleme/', views.progress_view, name='progress'),
 ]
