@@ -94,8 +94,8 @@
               </a>
             </li>
             
-            <li class="menu-item">
-              <a href="javascript:void(0);" class="menu-link">
+            <li class="menu-item {% if request.resolver_match.url_name == 'profile' %}active{% endif %}">
+              <a href="{% url 'profile' %}" class="menu-link">
                 <i class="menu-icon tf-icons bx bx-user"></i>
                 <div>Profil</div>
               </a>
@@ -125,7 +125,7 @@
               <ul class="navbar-nav flex-row align-items-center ms-auto">
 
           <li class="nav-item lh-1 me-3">
-            <span class="fw-semibold d-block">
+            <span id="welcomeUser" class="fw-semibold d-block">
               Hoş Geldin, {{ request.user.username|title }}! 👋
             </span>
           </li>

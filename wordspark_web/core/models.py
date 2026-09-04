@@ -10,6 +10,12 @@ LANGUAGE_CHOICES = [
     ('DE', 'German'),
 ]
 
+ROLE_CHOICES = [
+    ('student', 'Öğrenci'),
+    ('teacher', 'Öğretmen'),
+    ('admin', 'Yönetici'),
+]
+
 LEVEL_CHOICES = [
     ('A1', 'Beginner (A1)'),
     ('A2', 'Elementary (A2)'),
@@ -23,6 +29,7 @@ class User(AbstractUser):
     profile_image = models.ImageField(upload_to='profile_images/', blank=True, null=True)
     bio = models.TextField(max_length=300, blank=True)
     native_language = models.CharField(max_length=2, choices=LANGUAGE_CHOICES, default='TR')
+    role = models.CharField(max_length=20,choices=ROLE_CHOICES,default='student')
     total_xp = models.PositiveIntegerField(default=0)
 
     def __str__(self):
@@ -133,13 +140,15 @@ class UserCardProgress(models.Model):
 
 class Quiz(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='quizzes')
-    deck = models.ForeignKey(Deck, on_delete=models.CASCADE, related_name='quizzes')
+    deck = models.ForeignKey(Deck, on_delete=models.CASCADE, related_name='quizzes',null=True,blank=True)
     total_questions = models.PositiveIntegerField()
     created_at = models.DateTimeField(auto_now_add=True)
     completed_at = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):
-        return f"{self.user.username} - {self.deck.title} Quiz"
+        if self.deck:
+            return f"{self.user.username} - {self.deck.title} Quiz"
+        return f"{self.user.username} - Mixed Quiz"
 
 class QuizQuestion(models.Model):
     quiz = models.ForeignKey(Quiz, on_delete=models.CASCADE, related_name='questions')

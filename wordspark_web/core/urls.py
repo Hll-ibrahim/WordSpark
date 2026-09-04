@@ -1,5 +1,9 @@
 from django.urls import path
 from . import views
+from django.conf import settings
+from django.conf.urls.static import static
+from django.contrib.auth import views as auth_views
+from django.urls import path, reverse_lazy
 from .views import (
     dashboard_view,
     RegisterView,
@@ -18,6 +22,9 @@ from .views import (
     quiz_summary_view,
     create_card_view,
     save_progress_view,
+    progress_view,
+    profile_view,
+    update_profile_api,
 )
 
 urlpatterns = [
@@ -40,5 +47,15 @@ urlpatterns = [
     path('deck/card/<int:card_id>/progress/', save_progress_view, name='save_progress'),
     path('deck/card/create/<int:deck_id>/', create_card_view, name='create_card_with_id'),
     path('favorites/', favorites_view, name='favorites'),
-    path('ilerleme/', views.progress_view, name='progress'),
+    path('ilerleme/', progress_view, name='progress'),
+    path('profile/', profile_view, name='profile'),
+    path('api/profile/update/',update_profile_api,name='update_profile'),
+    path('password-change/',auth_views.PasswordChangeView.as_view(template_name='password_change.html',success_url=reverse_lazy('profile')),name='password_change'),
+    
 ]
+if settings.DEBUG:
+    urlpatterns += static(
+        settings.MEDIA_URL,
+        document_root=settings.MEDIA_ROOT
+    )
+

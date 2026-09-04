@@ -114,6 +114,15 @@
   function renderCard() {
     const card = cards[currentIndex];
     progressText.innerText = `${currentIndex + 1} / ${cards.length}`;
+      if (card.is_favorited) {
+    favBtn.querySelector('i').classList.remove('bx-heart');
+    favBtn.querySelector('i').classList.add('bxs-heart', 'text-dark');
+    favBtn.querySelector('span').textContent = 'Favorilerden Çıkar';
+  } else {
+    favBtn.querySelector('i').classList.remove('bxs-heart', 'text-dark');
+    favBtn.querySelector('i').classList.add('bx-heart');
+    favBtn.querySelector('span').textContent = 'Favorilere Ekle';
+  }
     
     container.innerHTML = `
       <div class="flip-card" id="active-card" onclick="this.classList.toggle('flipped')">
@@ -185,15 +194,59 @@
     window.speechSynthesis.speak(utterance);
   });
 
-  favBtn.addEventListener('click', function() {
-    const icon = this.querySelector('i');
-    if (icon.classList.contains('bx-heart')) {
-      icon.classList.replace('bx-heart', 'bxs-heart');
-      icon.classList.add('text-dark');
-    } else {
-      icon.classList.replace('bxs-heart', 'bx-heart');
-      icon.classList.remove('text-dark');
+favBtn.addEventListener('click', async function() {
+
+  const card = cards[currentIndex];
+  const icon = this.querySelector('i');
+  const text = this.querySelector('span');
+
+  try {
+
+    const response = await fetch(
+      `/api/cards/${card.id}/favorite/`,
+      {
+        method: 'POST',
+        headers: {
+          'X-CSRFToken': csrftoken
+        }
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data.error || 'Favori işlemi başarısız.'
+      );
     }
-  });
+    card.is_favorited = data.is_favorited;
+    
+    if (data.is_favorited) {
+
+      icon.classList.remove('bx-heart');
+      icon.classList.add('bxs-heart');
+      icon.classList.add('text-dark');
+
+      text.textContent = 'Favorilerden Çıkar';
+
+    } else {
+
+      icon.classList.remove('bxs-heart');
+      icon.classList.add('bx-heart');
+      icon.classList.remove('text-dark');
+
+      text.textContent = 'Favorilere Ekle';
+    }
+
+  } catch (error) {
+
+    console.error(
+      'Favori işlemi başarısız:',
+      error
+    );
+  }
+});
+
+
 </script>
 {% endblock %}

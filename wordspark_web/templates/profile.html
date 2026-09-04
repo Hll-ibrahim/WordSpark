@@ -1,0 +1,475 @@
+{% extends 'base.html' %}
+
+{% block content %}
+
+<div class="row">
+
+  <div class="col-md-6 col-lg-6 mb-4">
+    <div class="card h-100">
+
+      <div class="card-header">
+        <h5 class="mb-0">Kullanıcı Bilgileri</h5>
+      </div>
+
+      <div class="card-body">
+
+        <div class="text-center mb-4">
+
+          {% if user.profile_image %}
+            <img
+              src="{{ user.profile_image.url }}"
+              alt="Profil Fotoğrafı"
+              class="rounded-circle"
+              style="width: 100px; height: 100px; object-fit: cover;"
+            >
+          {% else %}
+            <div
+              class="rounded-circle bg-label-primary d-flex align-items-center justify-content-center mx-auto"
+              style="width: 100px; height: 100px;"
+            >
+              <i class="bx bx-user bx-lg"></i>
+            </div>
+          {% endif %}
+
+        </div>
+
+        <div class="mb-4">
+          <label class="form-label">Ad Soyad</label>
+         <div id="profileFullName" class="form-control bg-light"> 
+            {% if user.first_name or user.last_name %} 
+                {{ user.first_name }} {{ user.last_name }} 
+            {% else %} 
+                {{ user.username }} 
+            {% endif %} 
+        </div>
+    </div>
+
+        <div class="mb-4">
+          <label class="form-label">E-posta</label>
+          <div class="form-control bg-light">
+            {{ user.email }}
+          </div>
+        </div>
+
+        <div class="mb-4">
+          <label class="form-label">Unvan</label>
+          <div class="form-control bg-light">
+            {{ user.get_role_display }}
+          </div>
+        </div>
+
+
+        <button
+          type="button"
+          class="btn btn-primary"
+          data-bs-toggle="modal"
+          data-bs-target="#editProfileModal"
+        >
+          Profili Düzenle
+        </button>
+
+        <div
+          class="modal fade"
+          id="editProfileModal"
+          tabindex="-1"
+          aria-labelledby="editProfileModalLabel"
+          aria-hidden="true"
+        >
+          <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+
+              <form
+                id="editProfileForm"
+                method="post"
+                action="{% url 'profile' %}"
+                enctype="multipart/form-data"
+              >
+
+                {% csrf_token %}
+
+                <div class="modal-header">
+                  <h5 class="modal-title" id="editProfileModalLabel">
+                    Profili Düzenle
+                  </h5>
+
+                  <button
+                    type="button"
+                    class="btn-close"
+                    data-bs-dismiss="modal"
+                    aria-label="Kapat"
+                  ></button>
+                </div>
+
+
+                <div class="modal-body">
+                    
+                <div class="mb-3">
+                    <label for="editUsername" class="form-label">
+                    Kullanıcı Adı
+                    </label>
+
+                    <input
+                        type="text"
+                        id="editUsername"
+                        class="form-control"
+                        value="{{ user.username }}"
+                        required
+                    >
+                </div>
+
+                  <div class="mb-3">
+                    <label for="editFirstName" class="form-label">
+                      Ad
+                    </label>
+
+                    <input
+                      type="text"
+                      id="editFirstName"
+                      class="form-control"
+                      value="{{ user.first_name }}"
+                    >
+                  </div>
+
+
+                  <div class="mb-3">
+                    <label for="editLastName" class="form-label">
+                      Soyad
+                    </label>
+
+                    <input
+                      type="text"
+                      id="editLastName"
+                      class="form-control"
+                      value="{{ user.last_name }}"
+                    >
+                  </div>
+
+                  <div class="mb-3">
+                    <label for="profileImage" class="form-label">
+                      Profil Fotoğrafı
+                    </label>
+
+                    <input
+                      type="file"
+                      id="profileImage"
+                      name="profile_image"
+                      class="form-control"
+                      accept="image/*"
+                    >
+                  </div>
+
+                </div>
+
+                <div class="modal-footer">
+
+                  <button
+                    type="button"
+                    class="btn btn-outline-secondary"
+                    data-bs-dismiss="modal"
+                  >
+                    Vazgeç
+                  </button>
+
+                  <button
+                    type="submit"
+                    class="btn btn-primary"
+                  >
+                    Değişiklikleri Kaydet
+                  </button>
+
+                </div>
+
+              </form>
+
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+
+  <div class="col-md-6 col-lg-6 mb-4">
+    <div class="card h-100">
+
+      <div class="card-header">
+        <h5 class="mb-0">Öğrenme Tercihleri</h5>
+      </div>
+
+      <div class="card-body">
+
+        <div class="mb-4">
+          <label for="targetLanguage" class="form-label">
+            Öğrenme Dili
+          </label>
+
+          <select
+            id="targetLanguage"
+            class="form-select"
+            onchange="updateProfile('target_language', this.value)"
+        >
+            <option
+                value="EN"
+                {% if not target_language or target_language.language == 'EN' %}
+                    selected
+                {% endif %}
+            >
+                    English
+            </option>
+        </select>
+        </div>
+
+
+        <div class="mb-4">
+          <label for="nativeLanguage" class="form-label">
+            Ana Dil
+          </label>
+
+          <select
+            id="nativeLanguage"
+            class="form-select"
+            onchange="updateProfile('native_language', this.value)"
+        >
+            <option
+                value="TR"
+                {% if user.native_language == 'TR' %}
+                selected
+                {% endif %}
+            >
+                Türkçe
+            </option>
+
+            <option
+                value="EN"
+                {% if user.native_language == 'EN' %}
+                selected
+                {% endif %}
+            >
+                English
+            </option>
+        </select>
+    </div>
+
+        <div
+          id="profileMessage"
+          class="small"
+        ></div>
+
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12">
+    <div class="card">
+
+      <div class="card-header">
+        <h5 class="mb-0">Hesap ve Güvenlik</h5>
+      </div>
+
+      <div class="card-body">
+
+        <div class="list-group">
+
+          <a
+            href="{% url 'password_change' %}"
+            class="list-group-item list-group-item-action"
+        >
+            <i class="bx bx-lock-alt me-2"></i>
+            Şifre Değiştir
+        </a>
+
+        <form method="post" action="{% url 'logout' %}">
+            {% csrf_token %}
+
+            <button
+                type="submit"
+                class="list-group-item list-group-item-action text-danger border-0 w-100 text-start bg-transparent"
+            >
+                <i class="bx bx-log-out me-2"></i>
+                Çıkış Yap
+            </button>
+        </form>
+
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+</div>
+
+{% endblock %}
+
+
+{% block scripts %}
+
+<script>
+
+  function getCookie(name) {
+    let cookieValue = null;
+
+    if (document.cookie && document.cookie !== '') {
+      const cookies = document.cookie.split(';');
+
+      for (let cookie of cookies) {
+        cookie = cookie.trim();
+
+        if (cookie.substring(0, name.length + 1) === name + '=') {
+          cookieValue = decodeURIComponent(
+            cookie.substring(name.length + 1)
+          );
+          break;
+        }
+      }
+    }
+
+    return cookieValue;
+  }
+
+  async function updateProfile(field, value) {
+
+    const message = document.getElementById('profileMessage');
+
+    try {
+
+      message.textContent = 'Kaydediliyor...';
+      message.classList.remove('text-danger');
+      message.classList.add('text-success');
+
+      const response = await fetch(
+        "{% url 'update_profile' %}",
+        {
+          method: 'PATCH',
+
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCookie('csrftoken')
+          },
+
+          body: JSON.stringify({
+            [field]: value
+          })
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.error || 'Profil güncellenemedi.'
+        );
+      }
+
+      message.textContent = 'Değişiklik kaydedildi.';
+
+      setTimeout(() => {
+        message.textContent = '';
+      }, 2000);
+
+    } catch (error) {
+
+      console.error(
+        'Profil güncelleme hatası:',
+        error
+      );
+
+      message.textContent =
+        'Değişiklik kaydedilemedi.';
+
+      message.classList.remove('text-success');
+      message.classList.add('text-danger');
+    }
+  }
+
+async function saveProfile() {
+
+  const form = document.getElementById('editProfileForm');
+
+  const username = document.getElementById('editUsername').value.trim();
+  const firstName = document.getElementById('editFirstName').value.trim();
+  const lastName = document.getElementById('editLastName').value.trim();
+
+  try {
+
+    const response = await fetch(
+      "{% url 'update_profile' %}",
+      {
+        method: 'PATCH',
+
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCookie('csrftoken')
+        },
+
+        body: JSON.stringify({
+          username: username,
+          first_name: firstName,
+          last_name: lastName
+        })
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data.error || 'Profil güncellenemedi.'
+      );
+    }
+
+    document.getElementById('editUsername').value =
+      data.username;
+
+    document.getElementById('editFirstName').value =
+      data.first_name;
+
+    document.getElementById('editLastName').value =
+      data.last_name;
+
+
+    const fullName =
+      `${data.first_name} ${data.last_name}`.trim();
+
+    document.getElementById('profileFullName').textContent =
+      fullName || data.username;
+
+    document.getElementById('welcomeUser').textContent =
+      `Hoş Geldin, ${data.username}! 👋`;
+
+
+    const modalElement =
+      document.getElementById('editProfileModal');
+
+    const modal =
+      bootstrap.Modal.getInstance(modalElement);
+
+    if (modal) {
+      modal.hide();
+    }
+
+  } catch (error) {
+
+    console.error(
+      'Profil güncelleme hatası:',
+      error
+    );
+
+    alert(
+      error.message || 'Profil güncellenemedi.'
+    );
+  }
+}
+
+document.getElementById('editProfileForm').addEventListener(
+  'submit',
+  function(event) {
+
+    event.preventDefault();
+
+    saveProfile();
+  }
+);
+</script>
+
+{% endblock %}

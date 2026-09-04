@@ -12,6 +12,7 @@ from django.core.mail import send_mail
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views import View
+from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.generic import CreateView, FormView
 from django.urls import reverse_lazy
 from django.http import JsonResponse
@@ -28,7 +29,7 @@ from .permissions import IsOwnerOrReadOnly, IsDeckOwner
 from .models import (
     Category, Deck, Card, FavoriteDeck, FavoriteCard,
     UserCardProgress, EmailVerification, User, Quiz,
-    QuizQuestion, QuizAnswer, LearningActivity, StudySession
+    QuizQuestion, QuizAnswer, LearningActivity, StudySession,UserTargetLanguage, ROLE_CHOICES, LANGUAGE_CHOICES
 )
 from .serializers import (
     CategorySerializer, DeckListSerializer, DeckDetailSerializer,
@@ -921,6 +922,154 @@ def progress_view(request):
     }
     
     return render(request, 'progress.html', context)
+
+
+@login_required
+@ensure_csrf_cookie
+def profile_view(request):
+    user = request.user
+
+    if request.method == 'POST':
+        first_name = request.POST.get('first_name', '').strip()
+        last_name = request.POST.get('last_name', '').strip()
+        profile_image = request.FILES.get('profile_image')
+
+        user.first_name = first_name
+        user.last_name = last_name
+
+        if profile_image:
+            user.profile_image = profile_image
+
+        user.save()
+
+        messages.success(
+            request,
+            'Profil bilgileriniz başarıyla güncellendi.'
+        )
+
+        return redirect('profile')
+
+    target_language = (
+        UserTargetLanguage.objects
+        .filter(user=user)
+        .first()
+    )
+
+    context = {
+        'user': user,
+        'target_language': target_language,
+        'language_choices': LANGUAGE_CHOICES,
+        'role_choices': ROLE_CHOICES,
+    }
+
+    return render(request, 'profile.html', context)
+
+@login_required
+def update_profile_api(request):
+    if request.method != 'PATCH':
+        return JsonResponse(
+            {'error': 'Only PATCH requests are allowed.'},
+            status=405
+        )
+
+    try:
+        data = json.loads(request.body)
+    except json.JSONDecodeError:
+        return JsonResponse(
+            {'error': 'Invalid JSON data.'},
+            status=400
+        )
+
+    user = request.user
+
+    valid_languages = dict(LANGUAGE_CHOICES)
+
+    first_name = data.get('first_name')
+    last_name = data.get('last_name')
+    username = data.get('username')
+
+    native_language = data.get('native_language')
+    target_language = data.get('target_language')
+
+    if first_name is not None:
+        user.first_name = first_name.strip()
+
+    if last_name is not None:
+        user.last_name = last_name.strip()
+
+    if username is not None:
+        username = username.strip()
+
+        if not username:
+            return JsonResponse(
+                {'error': 'Kullanıcı adı boş bırakılamaz.'},
+                status=400
+            )
+        if (
+            User.objects
+            .exclude(id=user.id)
+            .filter(username=username)
+            .exists()
+        ):
+            return JsonResponse(
+                {'error': 'Bu kullanıcı adı zaten alınmış.'},
+                status=400
+            )
+
+        user.username = username
+        
+    if native_language is not None:
+        if native_language not in valid_languages:
+            return JsonResponse(
+                {'error': 'Invalid native language.'},
+                status=400
+            )
+
+        user.native_language = native_language
+
+    user.save()
+
+    if target_language is not None:
+        if target_language != 'EN':
+            return JsonResponse(
+                {'error': 'MVP aşamasında yalnızca İngilizce öğrenilebilir.'},
+                status=400
+            )
+
+        target = (
+            UserTargetLanguage.objects
+            .filter(user=user)
+            .first()
+        )
+
+        if target:
+            target.language = 'EN'
+            target.save(update_fields=['language'])
+        else:
+            UserTargetLanguage.objects.create(
+                user=user,
+                language='EN',
+                level='A1'
+            )
+
+        current_target = (
+            UserTargetLanguage.objects
+            .filter(user=user)
+            .first()
+        )
+
+    return JsonResponse({
+        'success': True,
+        'username': user.username,
+        'first_name': user.first_name,
+        'last_name': user.last_name,
+        'native_language': user.native_language,
+        'target_language': (
+            current_target.language
+            if current_target
+            else None
+        ),
+    })
 
 class DashboardView(APIView):
     permission_classes = [IsAuthenticated]
