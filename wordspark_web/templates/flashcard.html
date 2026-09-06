@@ -3,7 +3,6 @@
 
 {% block content %}
 <div class="container-xxl flex-grow-1 container-p-y d-flex flex-column align-items-center mt-4">
-  
   <div class="w-100 mb-4 d-flex justify-content-between align-items-center" style="max-width: 700px;">
     <a href="{% url 'deck_detail' deck.id %}" class="btn btn-icon btn-outline-secondary rounded-circle">
       <i class="bx bx-left-arrow-alt fs-4"></i>
@@ -11,10 +10,7 @@
     <h4 class="fw-bold mb-0 text-dark">{{ deck.title }}</h4>
     <span class="badge bg-primary rounded-pill py-2 px-3" id="progress-text">1 / X</span>
   </div>
-
-  <div class="w-100" style="max-width: 700px;" id="flashcard-container">
-  </div>
-
+  <div class="w-100" style="max-width: 700px;" id="flashcard-container"></div>
   <div class="w-100 mt-4 d-flex justify-content-center gap-3" style="max-width: 700px; display: none !important;" id="extra-controls">
     <button id="fav-btn" class="btn btn-light rounded-pill px-4 py-2 border shadow-none bg-white">
       <i class="bx bx-heart fs-5 me-1 align-middle"></i> <span class="align-middle">Favorilere Ekle</span>
@@ -23,7 +19,6 @@
       <i class="bx bx-volume-full fs-5 me-1 align-middle"></i> <span class="align-middle">Telaffuz Dinle</span>
     </button>
   </div>
-
   <div class="w-100 mt-3 d-flex justify-content-between gap-3" style="max-width: 700px; display: none !important;" id="main-controls">
     <button id="unknown-btn" class="btn btn-light rounded-4 flex-grow-1 py-3 border shadow-none bg-white fs-5 fw-medium text-dark hover-gray">
       Bilmiyorum
@@ -32,7 +27,6 @@
       Biliyorum
     </button>
   </div>
-
 </div>
 
 <style>
@@ -42,7 +36,7 @@
   .flip-card {
     background-color: transparent;
     width: 100%;
-    height: 400px; 
+    height: 400px;
     perspective: 1000px;
     cursor: pointer;
   }
@@ -86,16 +80,27 @@
 <script>
   const cards = JSON.parse('{{ cards_json|escapejs }}');
   let currentIndex = 0;
+  let userInteracted = false;
+
+  document.addEventListener('click', () => {
+      userInteracted = true;
+  });
 
   const container = document.getElementById('flashcard-container');
   const extraControls = document.getElementById('extra-controls');
   const mainControls = document.getElementById('main-controls');
   const progressText = document.getElementById('progress-text');
-  
+
   const favBtn = document.getElementById('fav-btn');
   const pronounceBtn = document.getElementById('pronounce-btn');
   const knownBtn = document.getElementById('known-btn');
   const unknownBtn = document.getElementById('unknown-btn');
+
+  const autoPronounceEnabled = "{{ user_settings.pronunciations|yesno:'true,false' }}" === "true";
+  const playSoundEffects = "{{ user_settings.sound_effects|yesno:'true,false' }}" === "true";
+  const autoTransitionEnabled = "{{ user_settings.auto_card_transition|yesno:'true,false' }}" === "true";
+  const transitionDuration = parseInt("{{ user_settings.transition_duration|default:'5' }}", 10) * 1000;
+  let autoTimer;
 
   if (cards.length === 0) {
     container.innerHTML = `
@@ -111,19 +116,39 @@
     renderCard();
   }
 
+  function playTransitionSound() {
+    if (playSoundEffects && userInteracted) {
+        try {
+            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            oscillator.type = 'sine';
+            oscillator.frequency.setValueAtTime(440, audioCtx.currentTime);
+            oscillator.frequency.exponentialRampToValueAtTime(600, audioCtx.currentTime + 0.1);
+            gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            oscillator.start();
+            oscillator.stop(audioCtx.currentTime + 0.1);
+        } catch(e) {}
+    }
+  }
+
   function renderCard() {
     const card = cards[currentIndex];
     progressText.innerText = `${currentIndex + 1} / ${cards.length}`;
-      if (card.is_favorited) {
-    favBtn.querySelector('i').classList.remove('bx-heart');
-    favBtn.querySelector('i').classList.add('bxs-heart', 'text-dark');
-    favBtn.querySelector('span').textContent = 'Favorilerden Çıkar';
-  } else {
-    favBtn.querySelector('i').classList.remove('bxs-heart', 'text-dark');
-    favBtn.querySelector('i').classList.add('bx-heart');
-    favBtn.querySelector('span').textContent = 'Favorilere Ekle';
-  }
     
+    if (card.is_favorited) {
+      favBtn.querySelector('i').classList.remove('bx-heart');
+      favBtn.querySelector('i').classList.add('bxs-heart', 'text-dark');
+      favBtn.querySelector('span').textContent = 'Favorilerden Çıkar';
+    } else {
+      favBtn.querySelector('i').classList.remove('bxs-heart', 'text-dark');
+      favBtn.querySelector('i').classList.add('bx-heart');
+      favBtn.querySelector('span').textContent = 'Favorilere Ekle';
+    }
+
     container.innerHTML = `
       <div class="flip-card" id="active-card" onclick="this.classList.toggle('flipped')">
         <div class="flip-card-inner">
@@ -138,8 +163,16 @@
         </div>
       </div>
     `;
+
+    if (autoPronounceEnabled && userInteracted) {
+      try {
+          const utterance = new SpeechSynthesisUtterance(card.front);
+          utterance.lang = 'en-US';
+          window.speechSynthesis.speak(utterance);
+      } catch(e) {}
+    }
   }
-  
+
   function getCookie(name) {
       let cookieValue = null;
       if (document.cookie && document.cookie !== '') {
@@ -154,11 +187,25 @@
       }
       return cookieValue;
   }
+  
   const csrftoken = getCookie('csrftoken');
 
+  function startAutoTransition() {
+      clearTimeout(autoTimer);
+      if (autoTransitionEnabled && cards.length > 0) {
+          autoTimer = setTimeout(() => {
+              const knownBtnElement = document.getElementById("known-btn");
+              if (knownBtnElement) {
+                  knownBtnElement.click();
+              }
+          }, transitionDuration);
+      }
+  }
+
   function recordProgressAndNext(isKnown) {
+    playTransitionSound();
     const cardId = cards[currentIndex].id;
-    
+
     fetch(`/deck/card/${cardId}/progress/`, {
         method: 'POST',
         headers: {
@@ -170,14 +217,15 @@
         if (currentIndex < cards.length - 1) {
           currentIndex++;
           renderCard();
+          startAutoTransition();
         } else {
           window.location.href = "{% url 'deck_summary' deck.id %}";
         }
     }).catch(error => {
-        console.error('Hata:', error);
         if (currentIndex < cards.length - 1) {
           currentIndex++;
           renderCard();
+          startAutoTransition();
         } else {
           window.location.href = "{% url 'deck_summary' deck.id %}";
         }
@@ -189,64 +237,47 @@
 
   pronounceBtn.addEventListener('click', () => {
     const card = cards[currentIndex];
-    const utterance = new SpeechSynthesisUtterance(card.front);
-    utterance.lang = 'en-US'; 
-    window.speechSynthesis.speak(utterance);
+    try {
+        const utterance = new SpeechSynthesisUtterance(card.front);
+        utterance.lang = 'en-US';
+        window.speechSynthesis.speak(utterance);
+    } catch(e) {}
   });
 
-favBtn.addEventListener('click', async function() {
+  favBtn.addEventListener('click', async function() {
+    const card = cards[currentIndex];
+    const icon = this.querySelector('i');
+    const text = this.querySelector('span');
 
-  const card = cards[currentIndex];
-  const icon = this.querySelector('i');
-  const text = this.querySelector('span');
-
-  try {
-
-    const response = await fetch(
-      `/api/cards/${card.id}/favorite/`,
-      {
-        method: 'POST',
-        headers: {
-          'X-CSRFToken': csrftoken
+    try {
+      const response = await fetch(
+        `/api/cards/${card.id}/favorite/`,
+        {
+          method: 'POST',
+          headers: {
+            'X-CSRFToken': csrftoken
+          }
         }
-      }
-    );
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(
-        data.error || 'Favori işlemi başarısız.'
       );
-    }
-    card.is_favorited = data.is_favorited;
-    
-    if (data.is_favorited) {
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error);
 
-      icon.classList.remove('bx-heart');
-      icon.classList.add('bxs-heart');
-      icon.classList.add('text-dark');
+      card.is_favorited = data.is_favorited;
 
-      text.textContent = 'Favorilerden Çıkar';
+      if (data.is_favorited) {
+        icon.classList.remove('bx-heart');
+        icon.classList.add('bxs-heart', 'text-dark');
+        text.textContent = 'Favorilerden Çıkar';
+      } else {
+        icon.classList.remove('bxs-heart', 'text-dark');
+        icon.classList.add('bx-heart');
+        text.textContent = 'Favorilere Ekle';
+      }
+    } catch (error) {}
+  });
 
-    } else {
-
-      icon.classList.remove('bxs-heart');
-      icon.classList.add('bx-heart');
-      icon.classList.remove('text-dark');
-
-      text.textContent = 'Favorilere Ekle';
-    }
-
-  } catch (error) {
-
-    console.error(
-      'Favori işlemi başarısız:',
-      error
-    );
-  }
-});
-
-
+  document.addEventListener("DOMContentLoaded", function() {
+      startAutoTransition();
+  });
 </script>
 {% endblock %}

@@ -25,10 +25,10 @@ from .views import (
     progress_view,
     profile_view,
     update_profile_api,
+    settings_view,
 )
 
 urlpatterns = [
-    
     path('', dashboard_view, name='dashboard'), 
     path('login/', UserLoginView.as_view(), name='login'),
     path('register/', RegisterView.as_view(), name='register'),
@@ -51,11 +51,11 @@ urlpatterns = [
     path('profile/', profile_view, name='profile'),
     path('api/profile/update/',update_profile_api,name='update_profile'),
     path('password-change/',auth_views.PasswordChangeView.as_view(template_name='password_change.html',success_url=reverse_lazy('profile')),name='password_change'),
-    
+    path('ayarlar/', settings_view, name='settings'),
 ]
+
 if settings.DEBUG:
     urlpatterns += static(
         settings.MEDIA_URL,
         document_root=settings.MEDIA_ROOT
     )
-

@@ -11,6 +11,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.mail import send_mail
 from django.shortcuts import redirect, render
 from django.utils import timezone
+import pytz
 from django.views import View
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.generic import CreateView, FormView
@@ -29,7 +30,7 @@ from .permissions import IsOwnerOrReadOnly, IsDeckOwner
 from .models import (
     Category, Deck, Card, FavoriteDeck, FavoriteCard,
     UserCardProgress, EmailVerification, User, Quiz,
-    QuizQuestion, QuizAnswer, LearningActivity, StudySession,UserTargetLanguage, ROLE_CHOICES, LANGUAGE_CHOICES
+    QuizQuestion, QuizAnswer, LearningActivity, StudySession, UserTargetLanguage, ROLE_CHOICES, LANGUAGE_CHOICES, UserSettings
 )
 from .serializers import (
     CategorySerializer, DeckListSerializer, DeckDetailSerializer,
@@ -422,6 +423,22 @@ def dashboard_view(request):
             'date': activity.activity_at
         })
 
+    user_settings, _ = UserSettings.objects.get_or_create(user=user)
+    istanbul_tz = pytz.timezone('Europe/Istanbul')
+    today_start = timezone.now().astimezone(istanbul_tz).replace(hour=0, minute=0, second=0, microsecond=0)
+    
+    show_study_reminder = False
+    if user_settings.study_reminders:
+        has_studied = StudySession.objects.filter(user=user, created_at__gte=today_start).exists()
+        if not has_studied:
+            show_study_reminder = True
+            
+    show_quiz_notification = False
+    if user_settings.quiz_notifications:
+        has_taken_quiz = LearningActivity.objects.filter(user=user, activity_type='quiz_completed', activity_at__gte=today_start).exists()
+        if not has_taken_quiz and learned_cards_count > 0:
+            show_quiz_notification = True
+
     context = {
         'learned_cards_count': learned_cards_count,
         'completed_decks_count': completed_decks_count,
@@ -429,7 +446,9 @@ def dashboard_view(request):
         'last_studied_deck': last_studied_deck,
         'last_deck_progress': last_deck_progress,
         'popular_decks': popular_decks,
-        'recent_activities': recent_activities, 
+        'recent_activities': recent_activities,
+        'show_study_reminder': show_study_reminder,
+        'show_quiz_notification': show_quiz_notification,
     }
     return render(request, 'dashboard.html', context)
 
@@ -475,8 +494,8 @@ def deck_detail_view(request, pk=None):
                 card=OuterRef('pk')
             )
         )
-    )[:3]
-)
+    )
+)[:3]
     is_favorited = FavoriteDeck.objects.filter(
         user=request.user,
         deck=deck
@@ -499,6 +518,8 @@ def flashcard_view(request, deck_id, only_unknown=False):
     if not deck:
         return redirect('learn')
         
+    user_settings, created = UserSettings.objects.get_or_create(user=request.user)
+        
     cards_query = deck.cards.all()
     if only_unknown:
         known_card_ids = UserCardProgress.objects.filter(
@@ -506,8 +527,13 @@ def flashcard_view(request, deck_id, only_unknown=False):
         ).values_list('card_id', flat=True)
         cards_query = cards_query.exclude(id__in=known_card_ids)
 
+    if user_settings.shuffle_cards:
+        cards_query = cards_query.order_by('?')
+    else:
+        cards_query = cards_query.order_by('id')
+
     cards_data = [{'id': card.id, 'front': card.front, 'back': card.back} for card in cards_query]
-    context = {'deck': deck, 'cards_json': json.dumps(cards_data)}
+    context = {'deck': deck, 'cards_json': json.dumps(cards_data), 'user_settings': user_settings}
     return render(request, 'flashcard.html', context)
 
 
@@ -863,27 +889,37 @@ def progress_view(request):
 
     learned_decks_count = sessions.values('deck').distinct().count()
     avg_success = sessions.aggregate(Avg('success_rate'))['success_rate__avg'] or 0
-    total_minutes = sessions.aggregate(Sum('duration_minutes'))['duration_minutes__sum'] or 0
     
-    total_hours = total_minutes // 60
-    remaining_minutes = total_minutes % 60
-
-    today = timezone.localtime().date()
-    start_of_week = today - timedelta(days=today.weekday()) 
+    istanbul_tz = pytz.timezone('Europe/Istanbul')
+    now_istanbul = timezone.now().astimezone(istanbul_tz)
+    today_date = now_istanbul.date()
+    
+    start_of_week = today_date - timedelta(days=today_date.weekday())
 
     weekly_minutes = [0, 0, 0, 0, 0, 0, 0]
+    total_minutes = 0
 
-    for i in range(7):
-        current_day = start_of_week + timedelta(days=i)
-        day_sessions = sessions.filter(created_at__date=current_day)
-        day_total = day_sessions.aggregate(Sum('duration_minutes'))['duration_minutes__sum'] or 0
-        weekly_minutes[i] = day_total
+    for session in sessions:
+        session_local = session.created_at.astimezone(istanbul_tz).date()
+        duration = session.duration_minutes or 1
+        
+        if duration > 5:
+            duration = 1
+            
+        total_minutes += duration
+        
+        delta_days = (session_local - start_of_week).days
+        if 0 <= delta_days < 7:
+            weekly_minutes[delta_days] += duration
+
+    total_hours = total_minutes // 60
+    remaining_minutes = total_minutes % 60
 
     recent_activities_qs = sessions.select_related('deck').order_by('-created_at')
     recent_activities = []
     seen_decks = set()
     
-    today_start = timezone.localtime().replace(hour=0, minute=0, second=0, microsecond=0)
+    today_start = now_istanbul.replace(hour=0, minute=0, second=0, microsecond=0)
 
     for session in recent_activities_qs:
         if session.deck_id not in seen_decks:
@@ -903,7 +939,7 @@ def progress_view(request):
 
             recent_activities.append({
                 'deck': session.deck,
-                'cards_learned': daily_cards,
+                'cards_learned': session.cards_learned,
                 'created_at': session.created_at,
                 'is_completed': is_completed
             })
@@ -922,7 +958,6 @@ def progress_view(request):
     }
     
     return render(request, 'progress.html', context)
-
 
 @login_required
 @ensure_csrf_cookie
@@ -1070,6 +1105,27 @@ def update_profile_api(request):
             else None
         ),
     })
+
+@login_required
+def settings_view(request):
+    settings_obj, created = UserSettings.objects.get_or_create(user=request.user)
+
+    if request.method == 'POST':
+        settings_obj.theme = request.POST.get('theme', 'light')
+        settings_obj.study_reminders = request.POST.get('study_reminders') == 'True'
+        settings_obj.quiz_notifications = request.POST.get('quiz_notifications') == 'True'
+        settings_obj.auto_card_transition = request.POST.get('auto_card_transition') == 'True'
+        settings_obj.transition_duration = int(request.POST.get('transition_duration', 5))
+        settings_obj.shuffle_cards = request.POST.get('shuffle_cards') == 'True'
+        settings_obj.sound_effects = request.POST.get('sound_effects') == 'True'
+        settings_obj.pronunciations = request.POST.get('pronunciations') == 'True'
+        
+        settings_obj.save()
+        messages.success(request, 'Ayarlarınız başarıyla güncellendi.')
+        return redirect('settings')
+
+    context = {'settings': settings_obj}
+    return render(request, 'settings.html', context)
 
 class DashboardView(APIView):
     permission_classes = [IsAuthenticated]

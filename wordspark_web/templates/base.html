@@ -1,50 +1,55 @@
 {% load static %}
 <!DOCTYPE html>
 <html
-  lang="en"
+  lang="tr"
   class="light-style"
   dir="ltr"
   data-theme="theme-default"
+  data-bs-theme="{% if request.user.is_authenticated %}{{ request.user.settings.theme }}{% else %}light{% endif %}"
   data-assets-path="{% static 'assets/' %}"
   data-template="vertical-menu-template-free"
 >
   <head>
     <meta charset="utf-8" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1.0, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0"
-    />
-
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0" />
     <title>WordSpark - Kelime Öğrenme Platformu</title>
-
     <meta name="description" content="" />
-
     <link rel="icon" type="image/x-icon" href="{% static 'assets/img/favicon/favicon.ico' %}" />
-
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Public+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400;1,500;1,600;1,700&display=swap"
-      rel="stylesheet"
-    />
-
+    <link href="https://fonts.googleapis.com/css2?family=Public+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400;1,500;1,600;1,700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="{% static 'assets/vendor/fonts/boxicons.css' %}" />
-
     <link rel="stylesheet" href="{% static 'assets/vendor/css/core.css' %}" class="template-customizer-core-css" />
     <link rel="stylesheet" href="{% static 'assets/vendor/css/theme-default.css' %}" class="template-customizer-theme-css" />
     <link rel="stylesheet" href="{% static 'assets/css/demo.css' %}" />
-
     <link rel="stylesheet" href="{% static 'assets/vendor/libs/perfect-scrollbar/perfect-scrollbar.css' %}" />
-
     <script src="{% static 'assets/vendor/js/helpers.js' %}"></script>
-
     <script src="{% static 'assets/js/config.js' %}"></script>
+    {% if request.user.is_authenticated and request.user.settings.theme == 'dark' %}
+    <style>
+      body, .layout-wrapper, .layout-container, .layout-page, .content-wrapper, .bg-menu-theme, .bg-navbar-theme, .card, .menu-inner, .navbar {
+          background-color: #232333 !important;
+          color: #a3a4cc !important;
+      }
+      .text-dark, h1, h2, h3, h4, h5, h6, span, div, a {
+          color: #cbcbe2 !important;
+      }
+      .bg-white, .btn-light, .flip-card-front, .flip-card-back {
+          background-color: #2b2c40 !important;
+          border-color: #444564 !important;
+      }
+      .border {
+          border-color: #444564 !important;
+      }
+      .menu-link {
+          color: #a3a4cc !important;
+      }
+    </style>
+    {% endif %}
   </head>
-
   <body>
     <div class="layout-wrapper layout-content-navbar">
       <div class="layout-container">
-        
         <aside id="layout-menu" class="layout-menu menu-vertical menu bg-menu-theme">
           <div class="app-brand demo">
             <a href="/" class="app-brand-link">
@@ -54,129 +59,92 @@
               <i class="bx bx-chevron-left bx-sm align-middle"></i>
             </a>
           </div>
-
           <div class="menu-inner-shadow"></div>
-
           <ul class="menu-inner py-1">
-            
             <li class="menu-item {% if request.path == '/' %}active{% endif %}">
               <a href="/" class="menu-link">
                 <i class="menu-icon tf-icons bx bx-home-circle"></i>
                 <div>Ana Sayfa</div>
               </a>
             </li>
-            
             <li class="menu-item {% if request.resolver_match.url_name == 'learn' %}active{% endif %}">
               <a href="{% url 'learn' %}" class="menu-link">
                 <i class="menu-icon tf-icons bx bx-list-ul"></i>
                 <div>Öğren</div>
               </a>
             </li>
-
             <li class="menu-item {% if request.resolver_match.url_name == 'my_decks' or request.resolver_match.url_name == 'create_deck' or request.resolver_match.url_name == 'create_card' or request.resolver_match.url_name == 'create_card_with_id' %}active{% endif %}">
               <a href="{% url 'my_decks' %}" class="menu-link">
                 <i class="menu-icon tf-icons bx bx-book-open"></i>
                 <div>Destelerim</div>
               </a>
             </li>
-            
             <li class="menu-item {% if request.resolver_match.url_name == 'favorites' %}active{% endif %}">
               <a href="{% url 'favorites' %}" class="menu-link">
                 <i class="menu-icon tf-icons bx bx-heart"></i>
                 <div>Favoriler</div>
               </a>
             </li>
-            
             <li class="menu-item {% if request.resolver_match.url_name == 'progress' %}active{% endif %}">
               <a href="{% url 'progress' %}" class="menu-link">
                 <i class="menu-icon tf-icons bx bx-bar-chart-alt-2"></i>
                 <div>İlerleme</div>
               </a>
             </li>
-            
             <li class="menu-item {% if request.resolver_match.url_name == 'profile' %}active{% endif %}">
               <a href="{% url 'profile' %}" class="menu-link">
                 <i class="menu-icon tf-icons bx bx-user"></i>
                 <div>Profil</div>
               </a>
             </li>
-            
-            <li class="menu-item">
-              <a href="javascript:void(0);" class="menu-link">
+            <li class="menu-item {% if request.resolver_match.url_name == 'settings' %}active{% endif %}">
+              <a href="{% url 'settings' %}" class="menu-link">
                 <i class="menu-icon tf-icons bx bx-cog"></i>
                 <div>Ayarlar</div>
               </a>
             </li>
-
           </ul>
         </aside>
-
         <div class="layout-page">
-          
           <nav class="layout-navbar container-xxl navbar navbar-expand-xl navbar-detached align-items-center bg-navbar-theme" id="layout-navbar">
             <div class="layout-menu-toggle navbar-nav align-items-xl-center me-3 me-xl-0 d-xl-none">
               <a class="nav-item nav-link px-0 me-xl-4" href="javascript:void(0)">
                 <i class="bx bx-menu bx-sm"></i>
               </a>
             </div>
-
             <div class="navbar-nav-right d-flex align-items-center justify-content-end" id="navbar-collapse">
-              
               <ul class="navbar-nav flex-row align-items-center ms-auto">
-
-          <li class="nav-item lh-1 me-3">
-            <span id="welcomeUser" class="fw-semibold d-block">
-              Hoş Geldin, {{ request.user.username|title }}! 👋
-            </span>
-          </li>
-
-        <li class="nav-item">
-          <form
-            method="post"
-            action="{% url 'logout' %}"
-            onsubmit="return confirm('Çıkış yapmak istediğinizden emin misiniz?');"
-          >
-            {% csrf_token %}
-
-            <button
-              type="submit"
-              class="btn btn-outline-danger"
-            >
-              Çıkış Yap
-            </button>
-          </form>
-
-        </li>
-
-      </ul>
+                <li class="nav-item lh-1 me-3">
+                  <span id="welcomeUser" class="fw-semibold d-block">
+                    Hoş Geldin, {{ request.user.username|title }}! 👋
+                  </span>
+                </li>
+                <li class="nav-item">
+                  <form method="post" action="{% url 'logout' %}" onsubmit="return confirm('Çıkış yapmak istediğinizden emin misiniz?');">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline-danger">Çıkış Yap</button>
+                  </form>
+                </li>
+              </ul>
             </div>
           </nav>
-
           <div class="content-wrapper">
-            
             <div class="container-xxl flex-grow-1 container-p-y">
               {% block content %}
-              
               {% endblock content %}
             </div>
-
             <div class="content-backdrop fade"></div>
           </div>
         </div>
       </div>
-
       <div class="layout-overlay layout-menu-toggle"></div>
     </div>
-
     <script src="{% static 'assets/vendor/libs/jquery/jquery.js' %}"></script>
     <script src="{% static 'assets/vendor/libs/popper/popper.js' %}"></script>
     <script src="{% static 'assets/vendor/js/bootstrap.js' %}"></script>
     <script src="{% static 'assets/vendor/libs/perfect-scrollbar/perfect-scrollbar.js' %}"></script>
-
     <script src="{% static 'assets/vendor/js/menu.js' %}"></script>
-
     <script src="{% static 'assets/js/main.js' %}"></script>
-
     <script async defer src="https://buttons.github.io/buttons.js"></script>
     {% block scripts %}{% endblock %}
   </body>

@@ -251,3 +251,27 @@ class StudySession(models.Model):
 
     def __str__(self):
         return f"{self.user.username} - {self.deck.title} - {self.created_at.strftime('%d.%m.%Y')}"
+
+
+class UserSettings(models.Model):
+    THEME_CHOICES = [
+        ('light', 'Açık'),
+        ('dark', 'Koyu')
+    ]
+
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='settings')
+
+    theme = models.CharField(max_length=10, choices=THEME_CHOICES, default='light')
+
+    study_reminders = models.BooleanField(default=True)
+    quiz_notifications = models.BooleanField(default=True)
+
+    auto_card_transition = models.BooleanField(default=False)
+    transition_duration = models.IntegerField(default=5)  
+    shuffle_cards = models.BooleanField(default=True)
+
+    sound_effects = models.BooleanField(default=True)
+    pronunciations = models.BooleanField(default=True)
+
+    def __str__(self):
+        return f"{self.user.username} Ayarları"

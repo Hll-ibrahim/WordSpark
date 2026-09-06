@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+<div class="container-xxl flex-grow-1 container-p-y">
+  <div class="mb-4">
+    <h2 class="fw-bold mb-2 text-dark">Ayarlar</h2>
+    <p class="text-muted fs-6">WordSpark uygulama ayarlarınızı yönetin.</p>
+  </div>
+
+  <form method="POST" action="{% url 'settings' %}">
+    {% csrf_token %}
+    
+    <div class="card shadow-none border mb-4" style="border-radius: 16px;">
+      <div class="card-body">
+        <h5 class="fw-bold mb-3 text-dark">Görünüm</h5>
+        <div class="d-flex justify-content-between align-items-center mb-2 border rounded p-3">
+          <span class="fs-5 text-dark">Tema</span>
+          <select name="theme" class="form-select border-0 shadow-none text-end w-auto fw-bold" style="background-color: transparent; cursor: pointer;">
+            <option value="light" {% if settings.theme == 'light' %}selected{% endif %}>Açık</option>
+            <option value="dark" {% if settings.theme == 'dark' %}selected{% endif %}>Koyu</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="card shadow-none border mb-4" style="border-radius: 16px;">
+      <div class="card-body">
+        <h5 class="fw-bold mb-3 text-dark">Bildirimler</h5>
+        
+        <div class="d-flex justify-content-between align-items-center mb-3 border rounded p-3">
+          <span class="fs-5 text-dark">Çalışma Hatırlatıcıları</span>
+          <select name="study_reminders" class="form-select border-0 shadow-none text-end w-auto fw-bold" style="background-color: transparent; cursor: pointer;">
+            <option value="True" {% if settings.study_reminders %}selected{% endif %}>ON</option>
+            <option value="False" {% if not settings.study_reminders %}selected{% endif %}>OFF</option>
+          </select>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center border rounded p-3">
+          <span class="fs-5 text-dark">Quiz Bildirimleri</span>
+          <select name="quiz_notifications" class="form-select border-0 shadow-none text-end w-auto fw-bold" style="background-color: transparent; cursor: pointer;">
+            <option value="True" {% if settings.quiz_notifications %}selected{% endif %}>ON</option>
+            <option value="False" {% if not settings.quiz_notifications %}selected{% endif %}>OFF</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="card shadow-none border mb-4" style="border-radius: 16px;">
+      <div class="card-body">
+        <h5 class="fw-bold mb-3 text-dark">Çalışma Ayarları</h5>
+        
+        <div class="d-flex justify-content-between align-items-center mb-3 border rounded p-3">
+          <span class="fs-5 text-dark">Otomatik Kart Geçişi</span>
+          <select name="auto_card_transition" class="form-select border-0 shadow-none text-end w-auto fw-bold" style="background-color: transparent; cursor: pointer;">
+            <option value="True" {% if settings.auto_card_transition %}selected{% endif %}>ON</option>
+            <option value="False" {% if not settings.auto_card_transition %}selected{% endif %}>OFF</option>
+          </select>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mb-3 border rounded p-3">
+          <span class="fs-5 text-dark">Kart Geçiş Süresi</span>
+          <select name="transition_duration" class="form-select border-0 shadow-none text-end w-auto fw-bold" style="background-color: transparent; cursor: pointer;">
+            <option value="3" {% if settings.transition_duration == 3 %}selected{% endif %}>3 sn</option>
+            <option value="5" {% if settings.transition_duration == 5 %}selected{% endif %}>5 sn</option>
+            <option value="10" {% if settings.transition_duration == 10 %}selected{% endif %}>10 sn</option>
+          </select>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center border rounded p-3">
+          <span class="fs-5 text-dark">Kartları Karıştır</span>
+          <select name="shuffle_cards" class="form-select border-0 shadow-none text-end w-auto fw-bold" style="background-color: transparent; cursor: pointer;">
+            <option value="True" {% if settings.shuffle_cards %}selected{% endif %}>ON</option>
+            <option value="False" {% if not settings.shuffle_cards %}selected{% endif %}>OFF</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="card shadow-none border mb-4" style="border-radius: 16px;">
+      <div class="card-body">
+        <h5 class="fw-bold mb-3 text-dark">Ses</h5>
+        
+        <div class="d-flex justify-content-between align-items-center mb-3 border rounded p-3">
+          <span class="fs-5 text-dark">Ses Efektleri</span>
+          <select name="sound_effects" class="form-select border-0 shadow-none text-end w-auto fw-bold" style="background-color: transparent; cursor: pointer;">
+            <option value="True" {% if settings.sound_effects %}selected{% endif %}>ON</option>
+            <option value="False" {% if not settings.sound_effects %}selected{% endif %}>OFF</option>
+          </select>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center border rounded p-3">
+          <span class="fs-5 text-dark">Kart Telaffuzları</span>
+          <select name="pronunciations" class="form-select border-0 shadow-none text-end w-auto fw-bold" style="background-color: transparent; cursor: pointer;">
+            <option value="True" {% if settings.pronunciations %}selected{% endif %}>ON</option>
+            <option value="False" {% if not settings.pronunciations %}selected{% endif %}>OFF</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="text-end">
+      <button type="submit" class="btn btn-primary px-5 py-2 fw-bold" style="border-radius: 8px;">Değişiklikleri Kaydet</button>
+    </div>
+  </form>
+</div>
+{% endblock %}
