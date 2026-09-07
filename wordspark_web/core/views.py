@@ -6,7 +6,7 @@ import re
 from django.db import models
 from django.db.models import Count, Exists, OuterRef, Q, F, Sum, Avg
 from django.contrib import messages
-from django.contrib.auth.views import LoginView, LogoutView
+from django.contrib.auth.views import LoginView, LogoutView,PasswordChangeView,PasswordResetConfirmView
 from django.contrib.auth.decorators import login_required
 from django.core.mail import send_mail
 from django.shortcuts import redirect, render
@@ -17,7 +17,6 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.generic import CreateView, FormView
 from django.urls import reverse_lazy
 from django.http import JsonResponse
-
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -37,7 +36,7 @@ from .serializers import (
     CardSerializer, CardSummarySerializer, FavoriteDeckSerializer,
     QuizSerializer, FavoriteDeckListSerializer, FavoriteCardSerializer, FavoriteCardListSerializer,
 )
-from .forms import EmailVerificationForm, LoginForm, RegisterForm
+from .forms import CustomPasswordChangeForm, EmailVerificationForm, LoginForm, RegisterForm
 
 
 class RegisterView(CreateView):
@@ -144,7 +143,49 @@ class ResendVerificationCodeView(View):
 
 class UserLogoutView(LogoutView):
     next_page = reverse_lazy('login')
+    
+class CustomPasswordChangeView(PasswordChangeView):
+    template_name = 'password/password_change.html'
+    form_class = CustomPasswordChangeForm
+    success_url = reverse_lazy('profile')
 
+    def form_valid(self, form):
+        response = super().form_valid(form)
+
+        send_mail(
+            subject='WordSpark şifreniz değiştirildi',
+            message=(
+                'Merhaba,\n\n'
+                'WordSpark hesabınızın şifresi başarıyla değiştirildi.\n\n'
+                'Bu işlemi siz yapmadıysanız hesabınızın güvenliğini '
+                'kontrol etmenizi öneririz.'
+            ),
+            from_email=None,
+            recipient_list=[self.request.user.email],
+            fail_silently=False,
+        )
+
+        return response
+    
+class CustomPasswordResetConfirmView(PasswordResetConfirmView):
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+
+        send_mail(
+            subject='WordSpark şifreniz değiştirildi',
+            message=(
+                'Merhaba\n\n,'
+                'WordSpark hesabınızın şifresi başarıyla değiştirildi.\n\n'
+                'Bu işlemi siz yapmadıysanız hesabınızın güvenliğini '
+                'kontrol etmenizi öneririz.'
+            ),
+            from_email=None,
+            recipient_list=[form.user.email],
+            fail_silently=False,
+        )
+
+        return response
 
 class CategoryViewSet(viewsets.ModelViewSet):
     queryset = Category.objects.all()

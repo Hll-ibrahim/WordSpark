@@ -1,6 +1,10 @@
 from pathlib import Path
+from dotenv import load_dotenv
+import os
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+load_dotenv(BASE_DIR / '.env')
 
 SECRET_KEY = 'django-insecure-*5y+1!_4+ti7(=r1pzfv)yo_^6m&5fps1fw8+f@pz2_@7fjv_^'
 
@@ -86,7 +90,15 @@ STATICFILES_DIRS = [
 ]
 
 AUTH_USER_MODEL = 'core.User'
-EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+
+EMAIL_HOST = 'smtp.gmail.com'
+EMAIL_PORT = 587
+EMAIL_USE_TLS = True
+EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER')
+EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD')
+DEFAULT_FROM_EMAIL = EMAIL_HOST_USER
+
 LOGIN_REDIRECT_URL = '/'
 LOGIN_URL = 'login'
 

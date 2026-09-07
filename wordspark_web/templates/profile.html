@@ -381,18 +381,24 @@
       message.classList.add('text-danger');
     }
   }
-
+  
 async function saveProfile() {
 
-  const form = document.getElementById('editProfileForm');
+  const username =
+    document.getElementById('editUsername').value.trim();
 
-  const username = document.getElementById('editUsername').value.trim();
-  const firstName = document.getElementById('editFirstName').value.trim();
-  const lastName = document.getElementById('editLastName').value.trim();
+  const firstName =
+    document.getElementById('editFirstName').value.trim();
+
+  const lastName =
+    document.getElementById('editLastName').value.trim();
+
+  const profileImage =
+    document.getElementById('profileImage').files[0];
 
   try {
 
-    const response = await fetch(
+    const profileResponse = await fetch(
       "{% url 'update_profile' %}",
       {
         method: 'PATCH',
@@ -410,32 +416,71 @@ async function saveProfile() {
       }
     );
 
-    const data = await response.json();
+    const profileData = await profileResponse.json();
 
-    if (!response.ok) {
+    if (!profileResponse.ok) {
       throw new Error(
-        data.error || 'Profil güncellenemedi.'
+        profileData.error || 'Profil güncellenemedi.'
       );
+    }
+    if (profileImage) {
+
+      const formData = new FormData();
+
+      formData.append(
+        'profile_image',
+        profileImage
+      );
+
+      formData.append(
+        'first_name',
+        firstName
+      );
+
+      formData.append(
+        'last_name',
+        lastName
+      );
+
+      const imageResponse = await fetch(
+        "{% url 'profile' %}",
+        {
+          method: 'POST',
+
+          headers: {
+            'X-CSRFToken': getCookie('csrftoken')
+          },
+
+          body: formData
+        }
+      );
+
+      if (!imageResponse.ok) {
+        throw new Error(
+          'Profil fotoğrafı yüklenemedi.'
+        );
+      }
     }
 
     document.getElementById('editUsername').value =
-      data.username;
+      profileData.username;
 
     document.getElementById('editFirstName').value =
-      data.first_name;
+      profileData.first_name;
 
     document.getElementById('editLastName').value =
-      data.last_name;
+      profileData.last_name;
 
 
     const fullName =
-      `${data.first_name} ${data.last_name}`.trim();
+      `${profileData.first_name} ${profileData.last_name}`.trim();
 
     document.getElementById('profileFullName').textContent =
-      fullName || data.username;
+      fullName || profileData.username;
+
 
     document.getElementById('welcomeUser').textContent =
-      `Hoş Geldin, ${data.username}! 👋`;
+      `Hoş Geldin, ${profileData.username}! 👋`;
 
 
     const modalElement =
@@ -446,6 +491,10 @@ async function saveProfile() {
 
     if (modal) {
       modal.hide();
+    }
+
+    if (profileImage) {
+      window.location.reload();
     }
 
   } catch (error) {
@@ -460,16 +509,6 @@ async function saveProfile() {
     );
   }
 }
-
-document.getElementById('editProfileForm').addEventListener(
-  'submit',
-  function(event) {
-
-    event.preventDefault();
-
-    saveProfile();
-  }
-);
 </script>
 
 {% endblock %}
