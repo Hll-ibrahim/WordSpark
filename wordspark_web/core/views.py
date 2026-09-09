@@ -10,6 +10,7 @@ from django.contrib.auth.views import LoginView, LogoutView,PasswordChangeView,P
 from django.contrib.auth.decorators import login_required
 from django.core.mail import send_mail
 from django.shortcuts import redirect, render
+from django.template.loader import render_to_string
 from django.utils import timezone
 import pytz
 from django.views import View
@@ -60,11 +61,24 @@ class RegisterView(CreateView):
             expires_at=now + timedelta(minutes=5)
         )
         self.request.session['verification_user_id'] = user.id
+        html_message = render_to_string(
+            'password/email_verification.html',
+            {
+                'username': user.get_username(),
+                'code': code,
+            }
+        )
+
         send_mail(
-            subject='WordSpark Email Verification',
-            message=(f'Your WordSpark verification code is: {code}\n\nThis code is valid for 5 minutes.'),
+            subject='WordSpark - E-posta Doğrulama',
+            message=(
+                f'Merhaba {user.get_username()},\n\n'
+                f'WordSpark doğrulama kodunuz: {code}\n\n'
+                'Bu kod 5 dakika boyunca geçerlidir.'
+            ),
             from_email=None,
             recipient_list=[user.email],
+            html_message=html_message,
             fail_silently=False,
         )
         messages.success(self.request, 'A verification code has been sent to your email.')
@@ -130,11 +144,24 @@ class ResendVerificationCodeView(View):
             code=code,
             expires_at=now + timedelta(minutes=5)
         )
+        html_message = render_to_string(
+            'password/email_verification.html',
+            {
+                'username': user.get_username(),
+                'code': code,
+            }
+        )
+
         send_mail(
-            subject='WordSpark Email Verification',
-            message=(f'Your new WordSpark verification code is: {code}\n\nThis code is valid for 5 minutes.'),
+            subject='WordSpark - E-posta Doğrulama Kodunuz',
+            message=(
+                f'Merhaba {user.get_username()},\n\n'
+                f'Yeni doğrulama kodunuz: {code}\n\n'
+                'Bu kod 5 dakika boyunca geçerlidir.'
+            ),
             from_email=None,
             recipient_list=[user.email],
+            html_message=html_message,
             fail_silently=False,
         )
         messages.success(request, 'A new verification code has been sent.')
@@ -152,16 +179,24 @@ class CustomPasswordChangeView(PasswordChangeView):
     def form_valid(self, form):
         response = super().form_valid(form)
 
+        html_message = render_to_string(
+            'password/password_reset_email.html',
+            {
+                'user': self.request.user,
+                'password_changed': True,
+            }
+        )
+
         send_mail(
-            subject='WordSpark şifreniz değiştirildi',
+            subject='WordSpark - Şifreniz Değiştirildi',
             message=(
-                'Merhaba,\n\n'
+                f'Merhaba {self.request.user.get_username()},\n\n'
                 'WordSpark hesabınızın şifresi başarıyla değiştirildi.\n\n'
-                'Bu işlemi siz yapmadıysanız hesabınızın güvenliğini '
-                'kontrol etmenizi öneririz.'
+                'Bu işlemi siz yapmadıysanız hesabınızın güvenliğini kontrol etmenizi öneririz.'
             ),
             from_email=None,
             recipient_list=[self.request.user.email],
+            html_message=html_message,
             fail_silently=False,
         )
 
@@ -172,16 +207,24 @@ class CustomPasswordResetConfirmView(PasswordResetConfirmView):
     def form_valid(self, form):
         response = super().form_valid(form)
 
+        html_message = render_to_string(
+            'password/password_reset_email.html',
+            {
+                'user': form.user,
+                'password_changed': True,
+            }
+        )
+
         send_mail(
-            subject='WordSpark şifreniz değiştirildi',
+            subject='WordSpark - Şifreniz Değiştirildi',
             message=(
-                'Merhaba\n\n,'
+                f'Merhaba {form.user.get_username()},\n\n'
                 'WordSpark hesabınızın şifresi başarıyla değiştirildi.\n\n'
-                'Bu işlemi siz yapmadıysanız hesabınızın güvenliğini '
-                'kontrol etmenizi öneririz.'
+                'Bu işlemi siz yapmadıysanız hesabınızın güvenliğini kontrol etmenizi öneririz.'
             ),
             from_email=None,
             recipient_list=[form.user.email],
+            html_message=html_message,
             fail_silently=False,
         )
 
