@@ -61,49 +61,84 @@
           </div>
           <div class="menu-inner-shadow"></div>
           <ul class="menu-inner py-1">
-            <li class="menu-item {% if request.path == '/' %}active{% endif %}">
-              <a href="/" class="menu-link">
-                <i class="menu-icon tf-icons bx bx-home-circle"></i>
-                <div>Ana Sayfa</div>
-              </a>
-            </li>
-            <li class="menu-item {% if request.resolver_match.url_name == 'learn' %}active{% endif %}">
-              <a href="{% url 'learn' %}" class="menu-link">
-                <i class="menu-icon tf-icons bx bx-list-ul"></i>
-                <div>Öğren</div>
-              </a>
-            </li>
-            <li class="menu-item {% if request.resolver_match.url_name == 'my_decks' or request.resolver_match.url_name == 'create_deck' or request.resolver_match.url_name == 'create_card' or request.resolver_match.url_name == 'create_card_with_id' %}active{% endif %}">
-              <a href="{% url 'my_decks' %}" class="menu-link">
-                <i class="menu-icon tf-icons bx bx-book-open"></i>
-                <div>Destelerim</div>
-              </a>
-            </li>
-            <li class="menu-item {% if request.resolver_match.url_name == 'favorites' %}active{% endif %}">
-              <a href="{% url 'favorites' %}" class="menu-link">
-                <i class="menu-icon tf-icons bx bx-heart"></i>
-                <div>Favoriler</div>
-              </a>
-            </li>
-            <li class="menu-item {% if request.resolver_match.url_name == 'progress' %}active{% endif %}">
-              <a href="{% url 'progress' %}" class="menu-link">
-                <i class="menu-icon tf-icons bx bx-bar-chart-alt-2"></i>
-                <div>İlerleme</div>
-              </a>
-            </li>
-            <li class="menu-item {% if request.resolver_match.url_name == 'profile' %}active{% endif %}">
-              <a href="{% url 'profile' %}" class="menu-link">
-                <i class="menu-icon tf-icons bx bx-user"></i>
-                <div>Profil</div>
-              </a>
-            </li>
-            <li class="menu-item {% if request.resolver_match.url_name == 'settings' %}active{% endif %}">
-              <a href="{% url 'settings' %}" class="menu-link">
-                <i class="menu-icon tf-icons bx bx-cog"></i>
-                <div>Ayarlar</div>
-              </a>
-            </li>
-          </ul>
+
+  {% if request.user.is_superuser %}
+
+    <li class="menu-item {% if request.resolver_match.url_name == 'admin_dashboard' %}active{% endif %}">
+      <a href="{% url 'admin_dashboard' %}" class="menu-link">
+        <i class="menu-icon tf-icons bx bx-home-circle"></i>
+        <div>Admin Paneli</div>
+      </a>
+    </li>
+
+    <li class="menu-item {% if request.resolver_match.url_name == 'admin_users' %}active{% endif %}">
+      <a href="{% url 'admin_users' %}" class="menu-link">
+        <i class="menu-icon tf-icons bx bx-user"></i>
+        <div>Kullanıcılar</div>
+      </a>
+    </li>
+
+    <li class="menu-item {% if request.resolver_match.url_name == 'admin_decks' or request.resolver_match.url_name == 'admin_deck_detail' %}active{% endif %}">
+      <a href="{% url 'admin_decks' %}" class="menu-link">
+        <i class="menu-icon tf-icons bx bx-book-open"></i>
+        <div>Desteler</div>
+      </a>
+    </li>
+
+  {% else %}
+
+    <li class="menu-item {% if request.path == '/' %}active{% endif %}">
+      <a href="/" class="menu-link">
+        <i class="menu-icon tf-icons bx bx-home-circle"></i>
+        <div>Ana Sayfa</div>
+      </a>
+    </li>
+
+    <li class="menu-item {% if request.resolver_match.url_name == 'learn' %}active{% endif %}">
+      <a href="{% url 'learn' %}" class="menu-link">
+        <i class="menu-icon tf-icons bx bx-list-ul"></i>
+        <div>Öğren</div>
+      </a>
+    </li>
+
+    <li class="menu-item {% if request.resolver_match.url_name == 'my_decks' or request.resolver_match.url_name == 'create_deck' or request.resolver_match.url_name == 'create_card' or request.resolver_match.url_name == 'create_card_with_id' %}active{% endif %}">
+      <a href="{% url 'my_decks' %}" class="menu-link">
+        <i class="menu-icon tf-icons bx bx-book-open"></i>
+        <div>Destelerim</div>
+      </a>
+    </li>
+
+    <li class="menu-item {% if request.resolver_match.url_name == 'favorites' %}active{% endif %}">
+      <a href="{% url 'favorites' %}" class="menu-link">
+        <i class="menu-icon tf-icons bx bx-heart"></i>
+        <div>Favoriler</div>
+      </a>
+    </li>
+
+    <li class="menu-item {% if request.resolver_match.url_name == 'progress' %}active{% endif %}">
+      <a href="{% url 'progress' %}" class="menu-link">
+        <i class="menu-icon tf-icons bx bx-bar-chart-alt-2"></i>
+        <div>İlerleme</div>
+      </a>
+    </li>
+
+    <li class="menu-item {% if request.resolver_match.url_name == 'profile' %}active{% endif %}">
+      <a href="{% url 'profile' %}" class="menu-link">
+        <i class="menu-icon tf-icons bx bx-user"></i>
+        <div>Profil</div>
+      </a>
+    </li>
+
+    <li class="menu-item {% if request.resolver_match.url_name == 'settings' %}active{% endif %}">
+      <a href="{% url 'settings' %}" class="menu-link">
+        <i class="menu-icon tf-icons bx bx-cog"></i>
+        <div>Ayarlar</div>
+      </a>
+    </li>
+
+  {% endif %}
+
+</ul>
         </aside>
         <div class="layout-page">
           <nav class="layout-navbar container-xxl navbar navbar-expand-xl navbar-detached align-items-center bg-navbar-theme" id="layout-navbar">
