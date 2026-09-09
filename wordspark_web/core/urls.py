@@ -86,6 +86,10 @@ urlpatterns = [
         name='password_reset_complete'
     ),
     path('ayarlar/', settings_view, name='settings'),
+    path('sifremi-unuttum/', auth_views.PasswordResetView.as_view(template_name='password/password_reset.html'), name='password_reset'),
+    path('sifremi-unuttum/gonderildi/', auth_views.PasswordResetDoneView.as_view(template_name='password/password_reset_done.html'), name='password_reset_done'),
+    path('sifremi-unuttum/onayla/<uidb64>/<token>/', auth_views.PasswordResetConfirmView.as_view(template_name='password/password_reset_confirm.html'), name='password_reset_confirm'),
+    path('sifremi-unuttum/tamamlandi/', auth_views.PasswordResetCompleteView.as_view(template_name='password/password_reset_complete.html'), name='password_reset_complete'),
 ]
 
 if settings.DEBUG:

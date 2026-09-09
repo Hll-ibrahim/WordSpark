@@ -994,7 +994,7 @@ def progress_view(request):
         'avg_success': round(avg_success),
         'total_hours': total_hours,
         'remaining_minutes': remaining_minutes,
-        'weekly_minutes': weekly_minutes,
+        'weekly_minutes': list(sessions),
         'recent_activities': recent_activities,
     }
     

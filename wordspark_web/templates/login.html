@@ -26,44 +26,45 @@
               <h4 class="mb-2">WordSpark'a Hoş Geldin! 👋</h4>
               <p class="mb-4">
                 Öğrenmeye kaldığın yerden devam et.
-                </p>
+              </p>
 
-        {% if messages %}
-            {% for message in messages %}
-                <div class="alert alert-{{ message.tags }}" role="alert">
-                    {{ message }}
-                </div>
-            {% endfor %}
-        {% endif %}
+              {% if messages %}
+                  {% for message in messages %}
+                      <div class="alert alert-{{ message.tags }}" role="alert">
+                          {{ message }}
+                      </div>
+                  {% endfor %}
+              {% endif %}
 
-        {% if form.errors %}
-            <div class="alert alert-danger">
-                Kullanıcı adı veya şifre hatalı. Lütfen tekrar deneyin.
-            </div>
-        {% endif %}
+              {% if form.errors %}
+                  <div class="alert alert-danger">
+                      Kullanıcı adı veya şifre hatalı. Lütfen tekrar deneyin.
+                  </div>
+              {% endif %}
 
-        <form
-            id="formAuthentication"
-            class="mb-3"
-            action="{% url 'login' %}"
-            method="POST">
+              <form
+                id="formAuthentication"
+                class="mb-3"
+                action="{% url 'login' %}"
+                method="POST">
                 {% csrf_token %}
                 <div class="mb-3">
                   <label for="username" class="form-label">Kullanıcı Adı</label>
                   <input type="text" class="form-control" id="username" name="username" placeholder="Kullanıcı adınızı girin" autofocus required />
                 </div>
+                
                 <div class="mb-3 form-password-toggle">
                   <div class="d-flex justify-content-between">
                     <label class="form-label" for="password">Şifre</label>
-               
                     <a href="{% url 'password_reset' %}">
-                      <small>Şifremi Unuttum?</small>
-                     </a>
+                      <small>Şifremi Unuttum</small>
+                    </a>
                   </div>
                   <div class="input-group input-group-merge">
                     <input type="password" id="password" class="form-control" name="password" placeholder="&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;" required />
                   </div>
                 </div>
+
                 <div class="mb-3">
                   <button class="btn btn-primary d-grid w-100" type="submit">Giriş Yap</button>
                 </div>

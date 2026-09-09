@@ -100,8 +100,8 @@
   document.addEventListener("DOMContentLoaded", function() {
     const ctx = document.getElementById('activityChart').getContext('2d');
     
-    const chartData = {{ weekly_minutes|safe }};
-    
+    const chartData = {{ weekly_minutes }};
+    console.log(chartData)
     new Chart(ctx, {
       type: 'bar',
       data: {
