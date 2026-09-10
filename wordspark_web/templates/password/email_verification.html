@@ -1,0 +1,53 @@
+{% extends 'password/email_base.html' %}
+
+{% block content %}
+
+<h2 style="margin:0 0 15px; color:#32475c; text-align:center;">
+    E-posta Adresinizi Doğrulayın
+</h2>
+
+<div style="text-align:center; margin:20px 0;">
+    <div style="font-size:42px;">
+        ✉️
+    </div>
+</div>
+
+<p style="font-size:15px; line-height:1.7;">
+    Merhaba <strong>{{ username }}</strong>,
+</p>
+
+<p style="font-size:15px; line-height:1.7;">
+    WordSpark hesabınızı oluşturduğunuz için teşekkür ederiz.
+    Hesabınızı etkinleştirmek için aşağıdaki doğrulama kodunu kullanın.
+</p>
+
+<div style="
+    background:#f0f0ff;
+    border-radius:10px;
+    padding:20px;
+    margin:30px 0;
+    text-align:center;
+">
+    <div style="
+        font-size:28px;
+        font-weight:bold;
+        letter-spacing:6px;
+        color:#696cff;
+    ">
+        {{ code }}
+    </div>
+
+    <p style="margin:10px 0 0; font-size:13px; color:#697a8d;">
+        Bu kod 5 dakika boyunca geçerlidir.
+    </p>
+</div>
+
+<p style="font-size:14px; line-height:1.7; color:#697a8d;">
+    Bu hesabı siz oluşturmadıysanız bu e-postayı dikkate almayabilirsiniz.
+</p>
+
+<p style="font-size:14px; margin-top:25px;">
+    WordSpark ekibi
+</p>
+
+{% endblock %}

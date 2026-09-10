@@ -28,6 +28,7 @@ from .views import (
     settings_view,
     CustomPasswordChangeView,
     CustomPasswordResetConfirmView,
+    CustomPasswordResetView,
 )
 
 urlpatterns = [
@@ -51,16 +52,13 @@ urlpatterns = [
     path('favorites/', favorites_view, name='favorites'),
     path('ilerleme/', progress_view, name='progress'),
     path('profile/', profile_view, name='profile'),
-    path('api/profile/update/',update_profile_api,name='update_profile'),
-    path('password-change/',CustomPasswordChangeView.as_view(),name='password_change'),
+    path('api/profile/update/', update_profile_api, name='update_profile'),
+    path('password-change/', CustomPasswordChangeView.as_view(), name='password_change'),
+    
+    # İngilizce / Standart Şifre Sıfırlama Rotaları
     path(
         'password-reset/',
-        auth_views.PasswordResetView.as_view(
-            template_name='password/password_reset.html',
-            email_template_name='password/password_reset_email.html',
-            subject_template_name='password/password_reset_subject.txt',
-            success_url=reverse_lazy('password_reset_done')
-        ),
+        CustomPasswordResetView.as_view(),
         name='password_reset'
     ),
     path(
@@ -75,7 +73,7 @@ urlpatterns = [
         CustomPasswordResetConfirmView.as_view(
             template_name='password/password_reset_confirm.html',
             success_url=reverse_lazy('password_reset_complete')
-    ),
+        ),
         name='password_reset_confirm'
     ),
     path(
@@ -85,11 +83,35 @@ urlpatterns = [
         ),
         name='password_reset_complete'
     ),
+# Şifre Sıfırlama Rotaları (Tamamen Türkçe ve Django'nun beklediği 'name' etiketleriyle)
+    path(
+        'sifremi-unuttum/',
+        CustomPasswordResetView.as_view(),
+        name='password_reset'
+    ),
+    path(
+        'sifremi-unuttum/gonderildi/',
+        auth_views.PasswordResetDoneView.as_view(
+            template_name='password/password_reset_done.html'
+        ),
+        name='password_reset_done'
+    ),
+    path(
+        'sifremi-unuttum/onayla/<uidb64>/<token>/',
+        CustomPasswordResetConfirmView.as_view(
+            template_name='password/password_reset_confirm.html',
+            success_url=reverse_lazy('password_reset_complete')
+        ),
+        name='password_reset_confirm'
+    ),
+    path(
+        'sifremi-unuttum/tamamlandi/',
+        auth_views.PasswordResetCompleteView.as_view(
+            template_name='password/password_reset_complete.html'
+        ),
+        name='password_reset_complete'
+    ),
     path('ayarlar/', settings_view, name='settings'),
-    path('sifremi-unuttum/', auth_views.PasswordResetView.as_view(template_name='password/password_reset.html'), name='password_reset'),
-    path('sifremi-unuttum/gonderildi/', auth_views.PasswordResetDoneView.as_view(template_name='password/password_reset_done.html'), name='password_reset_done'),
-    path('sifremi-unuttum/onayla/<uidb64>/<token>/', auth_views.PasswordResetConfirmView.as_view(template_name='password/password_reset_confirm.html'), name='password_reset_confirm'),
-    path('sifremi-unuttum/tamamlandi/', auth_views.PasswordResetCompleteView.as_view(template_name='password/password_reset_complete.html'), name='password_reset_complete'),
 ]
 
 if settings.DEBUG:
