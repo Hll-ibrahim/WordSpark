@@ -69,13 +69,14 @@
     <div class="card-body p-0">
       
       {% for activity in recent_activities %}
-      <div class="d-flex align-items-start justify-content-between p-4 {% if not forloop.last %}border-bottom{% endif %}">
-        <div class="d-flex align-items-start">
+      <div class="d-flex align-items-center justify-content-between p-4 {% if not forloop.last %}border-bottom{% endif %}">
+        
+        <div class="d-flex align-items-start" style="width: 40%;">
           <i class="bx bx-book-bookmark fs-3 text-dark me-3 mt-1"></i>
           <div>
-            <h6 class="mb-1 text-dark fw-bold">
+            <h6 class="mb-1 text-dark fw-bold text-truncate" style="max-width: 200px;">
               {% if activity.is_completed %}
-                {{ activity.deck.title }} destesini tamamladın.
+                {{ activity.deck.title }} tamamlandı
               {% else %}
                 {{ activity.deck.title }}
               {% endif %}
@@ -83,8 +84,48 @@
             <small class="text-muted">{{ activity.cards_learned }} kart öğrenildi</small>
           </div>
         </div>
-        <span class="text-muted small">{{ activity.created_at|timesince }} önce</span>
+
+        <div style="width: 120px; height: 50px;">
+          <canvas id="miniChart_{{ activity.id }}"></canvas>
+        </div>
+
+        <div class="text-end" style="width: 25%;">
+            <span class="text-muted small">{{ activity.created_at|timesince }} önce</span>
+        </div>
+
       </div>
+
+      <script>
+        document.addEventListener("DOMContentLoaded", function() {
+          const ctx_{{ activity.id }} = document.getElementById('miniChart_{{ activity.id }}').getContext('2d');
+          new Chart(ctx_{{ activity.id }}, {
+            type: 'line',
+            data: {
+              labels: {{ activity.chart_labels|safe }},
+              datasets: [{
+                data: {{ activity.chart_data|safe }},
+                borderColor: '#03c3ec',
+                backgroundColor: 'rgba(3, 195, 236, 0.1)',
+                tension: 0.4,
+                fill: true,
+                pointRadius: 3,
+                borderWidth: 2
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              layout: { padding: 0 },
+              plugins: { legend: { display: false }, tooltip: { enabled: true } },
+              scales: {
+                x: { display: false },
+                y: { display: false, min: -10, max: 120 }
+              }
+            }
+          });
+        });
+      </script>
+
       {% empty %}
       <div class="p-4 text-center text-muted">
         Henüz bir öğrenme geçmişin bulunmuyor. Hadi öğrenmeye başla!
@@ -98,11 +139,11 @@
 
 <script>
   document.addEventListener("DOMContentLoaded", function() {
-    const ctx = document.getElementById('activityChart').getContext('2d');
     
+    const activityCtx = document.getElementById('activityChart').getContext('2d');
     const chartData = {{ weekly_minutes }};
-    console.log(chartData)
-    new Chart(ctx, {
+    
+    new Chart(activityCtx, {
       type: 'bar',
       data: {
         labels: ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'],
@@ -118,25 +159,20 @@
         responsive: true,
         maintainAspectRatio: false,
         plugins: {
-          legend: {
-            display: false
-          }
+          legend: { display: false }
         },
         scales: {
           y: {
             beginAtZero: true,
-            grid: {
-              borderDash: [5, 5]
-            }
+            grid: { borderDash: [5, 5] }
           },
           x: {
-            grid: {
-              display: false
-            }
+            grid: { display: false }
           }
         }
       }
     });
+
   });
 </script>
 {% endblock %}

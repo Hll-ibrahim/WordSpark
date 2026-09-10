@@ -61,15 +61,27 @@
     <div class="row gx-3">
       {% for deck in popular_decks %}
       <div class="col-12 col-md-4 mb-3 mb-md-0">
-        <div class="card shadow-none border h-100 p-3">
-          <div class="d-flex align-items-center mb-4 mt-2">
+        <div class="card shadow-none border h-100 p-3 d-flex flex-column">
+          <div class="d-flex align-items-center mb-3 mt-2">
             <i class="bx bx-book-open fs-2 text-dark me-3"></i>
             <div>
               <h6 class="fw-bold text-dark mb-1 text-truncate" style="max-width: 150px;">{{ deck.title }}</h6>
               <small class="text-muted">{{ deck.cards.count }} Kart &bull; {% if deck.difficulty_level|lower == 'advanced' %}İleri{% elif deck.difficulty_level|lower == 'intermediate' %}Orta{% elif deck.difficulty_level|lower == 'beginner' %}Başlangıç{% else %}{{ deck.get_difficulty_level_display|default:"Genel" }}{% endif %}</small>
             </div>
           </div>
-          <a href="{% url 'deck_detail' deck.id %}" class="btn btn-light rounded-pill w-100 fw-bold border py-2">Başla</a>
+          
+          <div class="d-flex align-items-center mb-3">
+            {% if deck.creator.profile_image %}
+                <img src="{{ deck.creator.profile_image.url }}" alt="{{ deck.creator.username }}" class="rounded-circle me-2" style="width: 28px; height: 28px; object-fit: cover;">
+            {% else %}
+                <div class="rounded-circle bg-primary text-white d-flex justify-content-center align-items-center me-2 fw-bold" style="width: 28px; height: 28px; font-size: 12px;">
+                    {{ deck.creator.username|make_list|first|upper }}
+                </div>
+            {% endif %}
+            <small class="text-muted fw-medium">@{{ deck.creator.username }}</small>
+          </div>
+
+          <a href="{% url 'deck_detail' deck.id %}" class="btn btn-light rounded-pill w-100 fw-bold border py-2 mt-auto">Başla</a>
         </div>
       </div>
       {% empty %}

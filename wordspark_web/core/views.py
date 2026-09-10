@@ -25,7 +25,7 @@ from rest_framework.permissions import IsAuthenticated, IsAdminUser
 from rest_framework.views import APIView
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.mixins import CreateModelMixin, DestroyModelMixin, ListModelMixin
-
+from collections import defaultdict
 from .permissions import IsOwnerOrReadOnly, IsDeckOwner
 from .models import (
     Category, Deck, Card, FavoriteDeck, FavoriteCard,
@@ -487,7 +487,7 @@ def dashboard_view(request):
                 last_deck_progress = int((deck.learned_cards / deck.total_cards) * 100)
                 break
 
-    popular_decks = Deck.objects.annotate(card_count=Count('cards')).filter(card_count__gt=0).order_by('-card_count')[:3]
+    popular_decks = Deck.objects.select_related('creator').annotate(card_count=Count('cards')).filter(card_count__gt=0).order_by('-card_count')[:3]
 
     recent_activities_qs = LearningActivity.objects.filter(user=user).select_related('deck').order_by('-activity_at')[:4]
     recent_activities = []
@@ -1007,6 +1007,25 @@ def progress_view(request):
     total_hours = total_minutes // 60
     remaining_minutes = total_minutes % 60
 
+    ordered_sessions = sessions.select_related('deck').order_by('created_at')
+    
+    deck_progress = defaultdict(list)
+    max_sessions = 0
+
+    for session in ordered_sessions:
+        if session.success_rate and session.success_rate > 0:
+            deck_title = session.deck.title
+            deck_progress[deck_title].append(session.success_rate)
+
+    for deck in deck_progress:
+        deck_progress[deck] = deck_progress[deck][-15:]
+
+    for rates in deck_progress.values():
+        if len(rates) > max_sessions:
+            max_sessions = len(rates)
+            
+    chart_labels = [f"{i+1}. Çalışma" for i in range(max_sessions)]
+
     recent_activities_qs = sessions.select_related('deck').order_by('-created_at')
     recent_activities = []
     seen_decks = set()
@@ -1029,11 +1048,18 @@ def progress_view(request):
             
             is_completed = (total_cards > 0 and learned_cards_total >= total_cards)
 
+            deck_scores = deck_progress[session.deck.title]
+            chart_data_json = json.dumps(deck_scores)
+            chart_labels_json = json.dumps([f"{i+1}. Çal." for i in range(len(deck_scores))])
+
             recent_activities.append({
                 'deck': session.deck,
                 'cards_learned': session.cards_learned,
                 'created_at': session.created_at,
-                'is_completed': is_completed
+                'is_completed': is_completed,
+                'chart_data': chart_data_json,    
+                'chart_labels': chart_labels_json, 
+                'id': session.deck.id             
             })
             seen_decks.add(session.deck_id)
         
@@ -1045,7 +1071,7 @@ def progress_view(request):
         'avg_success': round(avg_success),
         'total_hours': total_hours,
         'remaining_minutes': remaining_minutes,
-        'weekly_minutes': list(sessions),
+        'weekly_minutes': weekly_minutes, 
         'recent_activities': recent_activities,
     }
     
