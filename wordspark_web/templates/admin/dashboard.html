@@ -1,0 +1,162 @@
+{% extends 'base.html' %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h4 class="fw-bold mb-1">Admin Paneli</h4>
+        <p class="text-muted mb-0">
+            WordSpark sistem özeti
+        </p>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body">
+
+                <div class="d-flex align-items-center">
+                    <div class="avatar flex-shrink-0 me-3">
+                        <span class="avatar-initial rounded bg-label-primary">
+                            <i class="bx bx-user"></i>
+                        </span>
+                    </div>
+
+                    <div>
+                        <span class="fw-semibold d-block">
+                            Toplam Kullanıcı
+                        </span>
+
+                        <h3 class="mb-0">
+                            {{ user_count }}
+                        </h3>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body">
+
+                <div class="d-flex align-items-center">
+                    <div class="avatar flex-shrink-0 me-3">
+                        <span class="avatar-initial rounded bg-label-primary">
+                            <i class="bx bx-book-open"></i>
+                        </span>
+                    </div>
+
+                    <div>
+                        <span class="fw-semibold d-block">
+                            Toplam Deste
+                        </span>
+
+                        <h3 class="mb-0">
+                            {{ deck_count }}
+                        </h3>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body">
+
+                <div class="d-flex align-items-center">
+                    <div class="avatar flex-shrink-0 me-3">
+                        <span class="avatar-initial rounded bg-label-primary">
+                            <i class="bx bx-layer"></i>
+                        </span>
+                    </div>
+
+                    <div>
+                        <span class="fw-semibold d-block">
+                            Toplam Kart
+                        </span>
+
+                        <h3 class="mb-0">
+                            {{ card_count }}
+                        </h3>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<div class="card">
+
+    <div class="card-header">
+        <h5 class="mb-0">Son İşlemler</h5>
+    </div>
+
+    <div class="card-body">
+
+        {% for action in recent_actions %}
+
+            <div class="d-flex align-items-center py-3">
+
+                <div class="avatar flex-shrink-0 me-3">
+
+                    {% if action.type == 'user' %}
+
+                        <span class="avatar-initial rounded bg-label-primary">
+                            <i class="bx bx-user"></i>
+                        </span>
+
+                    {% else %}
+
+                        <span class="avatar-initial rounded bg-label-primary">
+                            <i class="bx bx-book-open"></i>
+                        </span>
+
+                    {% endif %}
+
+                </div>
+
+                <div class="flex-grow-1">
+
+                    <div class="fw-semibold">
+                        {{ action.title }}
+                    </div>
+
+                    <div class="text-muted small">
+                        {{ action.description }}
+                    </div>
+
+                </div>
+
+                <div class="text-muted small text-nowrap">
+                    {{ action.date|date:"d.m.Y H:i" }}
+                </div>
+
+            </div>
+
+            {% if not forloop.last %}
+                <hr class="my-0">
+            {% endif %}
+
+        {% empty %}
+
+            <div class="text-center py-4 text-muted">
+                Henüz bir işlem bulunmuyor.
+            </div>
+
+        {% endfor %}
+
+    </div>
+
+</div>
+
+{% endblock %}

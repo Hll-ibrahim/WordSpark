@@ -1,0 +1,275 @@
+{% extends 'base.html' %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h4 class="fw-bold mb-1">Desteler</h4>
+        <p class="text-muted mb-0">WordSpark'taki tüm desteleri görüntüle</p>
+    </div>
+
+    <a href="{% url 'admin_dashboard' %}" class="btn btn-outline-secondary">
+        <i class="bx bx-arrow-back me-1"></i>
+        Panele Dön
+    </a>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h5 class="mb-0">Tüm Desteler</h5>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>Deste</th>
+                    <th>Oluşturan</th>
+                    <th>Kategori</th>
+                    <th>Seviye</th>
+                    <th>Görünürlük</th>
+                    <th>Kart Sayısı</th>
+                    <th>İşlem</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for deck in decks %}
+                <tr>
+                    <td>
+                        <div>
+                            <strong>{{ deck.title }}</strong>
+
+                            {% if deck.description %}
+                                <div class="text-muted small">
+                                    {{ deck.description|truncatechars:50 }}
+                                </div>
+                            {% endif %}
+                        </div>
+                    </td>
+
+                    <td>
+                        {% if deck.creator %}
+                            {{ deck.creator.username }}
+                        {% else %}
+                            <span class="text-muted">Silinmiş kullanıcı</span>
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        {{ deck.category.name }}
+                    </td>
+
+                    <td>
+                        {% if deck.difficulty_level == 'beginner' %}
+                            <span class="badge bg-label-primary">Beginner</span>
+                        {% elif deck.difficulty_level == 'intermediate' %}
+                            <span class="badge bg-label-primary">Intermediate</span>
+                        {% else %}
+                            <span class="badge bg-label-primary">Advanced</span>
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        {% if deck.visibility == 'public' %}
+                            <span class="badge bg-label-primary">Public</span>
+                        {% else %}
+                            <span class="badge bg-label-secondary">Private</span>
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        <span class="badge bg-label-primary">
+                            {{ deck.card_count }}
+                        </span>
+                    </td>
+
+                    <td>
+                        <a
+                            href="{% url 'admin_deck_detail' deck.pk %}"
+                            class="btn btn-sm btn-outline-secondary"
+                            title="Desteyi Görüntüle"
+                        >
+                            <i class="bx bx-show"></i>
+                        </a>
+
+                        <a
+                            href="{% url 'admin_deck_edit' deck.pk %}"
+                            class="btn btn-sm btn-outline-primary"
+                            title="Desteyi Düzenle"
+                        >
+                            <i class="bx bx-edit"></i>
+                        </a>
+
+                        <form
+                            method="post"
+                            action="{% url 'admin_deck_delete' deck.pk %}"
+                            class="d-inline"
+                            onsubmit="return confirm('{{ deck.title }} destesini silmek istediğinize emin misiniz? Bu destedeki kartlar da silinecek.');"
+                        >
+                            {% csrf_token %}
+
+                            <button
+                                type="submit"
+                                class="btn btn-sm btn-outline-danger"
+                                title="Desteyi Sil"
+                            >
+                                <i class="bx bx-trash"></i>
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+
+                {% empty %}
+                <tr>
+                    <td colspan="7" class="text-center py-4 text-muted">
+                        Henüz deste bulunmuyor.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% if edit_deck %}
+<div class="modal fade" id="editDeckModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title mb-1">Desteyi Düzenle</h5>
+                    <small class="text-muted">
+                        {{ edit_deck.title }} bilgilerinin düzenlenmesi
+                    </small>
+                </div>
+
+                <a href="{% url 'admin_decks' %}" class="btn-close"></a>
+            </div>
+
+            <form
+                method="post"
+                action="{% url 'admin_deck_edit' edit_deck.pk %}"
+            >
+                {% csrf_token %}
+
+                <div class="modal-body">
+
+                    <div class="row g-3">
+
+                        <div class="col-12">
+                            <label class="form-label">Deste Adı</label>
+
+                            <input
+                                type="text"
+                                name="title"
+                                class="form-control"
+                                value="{{ edit_deck.title }}"
+                                maxlength="100"
+                                required
+                            >
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label">Açıklama</label>
+
+                            <textarea
+                                name="description"
+                                class="form-control"
+                                rows="3"
+                            >{{ edit_deck.description }}</textarea>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label">Kategori</label>
+
+                            <select name="category" class="form-select" required>
+                                {% for category in categories %}
+                                    <option
+                                        value="{{ category.id }}"
+                                        {% if edit_deck.category_id == category.id %}selected{% endif %}
+                                    >
+                                        {{ category.name }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="col-md-3">
+                            <label class="form-label">Seviye</label>
+
+                            <select
+                                name="difficulty_level"
+                                class="form-select"
+                            >
+                                {% for value, label in difficulty_choices %}
+                                    <option
+                                        value="{{ value }}"
+                                        {% if edit_deck.difficulty_level == value %}selected{% endif %}
+                                    >
+                                        {{ label }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="col-md-3">
+                            <label class="form-label">Görünürlük</label>
+
+                            <select
+                                name="visibility"
+                                class="form-select"
+                            >
+                                {% for value, label in visibility_choices %}
+                                    <option
+                                        value="{{ value }}"
+                                        {% if edit_deck.visibility == value %}selected{% endif %}
+                                    >
+                                        {{ label }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <div class="modal-footer">
+
+                    <a
+                        href="{% url 'admin_decks' %}"
+                        class="btn btn-outline-secondary"
+                    >
+                        İptal
+                    </a>
+
+                    <button
+                        type="submit"
+                        class="btn btn-primary"
+                    >
+                        <i class="bx bx-save me-1"></i>
+                        Değişiklikleri Kaydet
+                    </button>
+
+                </div>
+
+            </form>
+
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const modalElement = document.getElementById('editDeckModal');
+
+        if (modalElement) {
+            const editModal = new bootstrap.Modal(modalElement);
+            editModal.show();
+        }
+    });
+</script>
+{% endif %}
+
+{% endblock %}

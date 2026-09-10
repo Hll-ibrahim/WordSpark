@@ -6,6 +6,17 @@ from django.contrib.auth import views as auth_views
 from django.urls import path, reverse_lazy
 from .views import (
     dashboard_view,
+    admin_dashboard_view,
+    admin_users_view,
+    admin_decks_view,
+    admin_deck_detail_view,
+    admin_user_edit_view,
+    admin_user_delete_view,
+    admin_deck_edit_view,
+    admin_deck_delete_view,
+    admin_card_edit_view,
+    admin_card_delete_view,
+    RegisterView,
     RegisterView,
     UserLoginView,
     VerifyEmailView,
@@ -33,6 +44,16 @@ from .views import (
 
 urlpatterns = [
     path('', dashboard_view, name='dashboard'), 
+    path('admin-panel/', admin_dashboard_view, name='admin_dashboard'),
+    path('admin-panel/users/', admin_users_view, name='admin_users'),
+    path('admin-panel/decks/', admin_decks_view, name='admin_decks'),
+    path('admin-panel/decks/<int:pk>/', admin_deck_detail_view, name='admin_deck_detail'),
+    path('admin-panel/users/<int:pk>/edit/', admin_user_edit_view, name='admin_user_edit'),
+    path('admin-panel/users/<int:pk>/delete/', admin_user_delete_view, name='admin_user_delete'),
+    path('admin-panel/decks/<int:pk>/edit/', admin_deck_edit_view, name='admin_deck_edit'),
+    path('admin-panel/decks/<int:pk>/delete/', admin_deck_delete_view, name='admin_deck_delete'),
+    path('admin-panel/cards/<int:pk>/edit/',admin_card_edit_view,name='admin_card_edit'),
+    path('admin-panel/cards/<int:pk>/delete/',admin_card_delete_view,name='admin_card_delete'),
     path('login/', UserLoginView.as_view(), name='login'),
     path('register/', RegisterView.as_view(), name='register'),
     path('verify-email/', VerifyEmailView.as_view(), name='verify_email'),
@@ -54,8 +75,6 @@ urlpatterns = [
     path('profile/', profile_view, name='profile'),
     path('api/profile/update/', update_profile_api, name='update_profile'),
     path('password-change/', CustomPasswordChangeView.as_view(), name='password_change'),
-    
-    # İngilizce / Standart Şifre Sıfırlama Rotaları
     path(
         'password-reset/',
         CustomPasswordResetView.as_view(),
@@ -83,7 +102,6 @@ urlpatterns = [
         ),
         name='password_reset_complete'
     ),
-# Şifre Sıfırlama Rotaları (Tamamen Türkçe ve Django'nun beklediği 'name' etiketleriyle)
     path(
         'sifremi-unuttum/',
         CustomPasswordResetView.as_view(),
