@@ -15,12 +15,14 @@
 </div>
 
 <div class="card">
+
     <div class="card-header">
         <h5 class="mb-0">Tüm Desteler</h5>
     </div>
 
     <div class="table-responsive">
         <table class="table table-hover mb-0">
+
             <thead>
                 <tr>
                     <th>Deste</th>
@@ -28,14 +30,18 @@
                     <th>Kategori</th>
                     <th>Seviye</th>
                     <th>Görünürlük</th>
+                    <th>Durum</th>
                     <th>Kart Sayısı</th>
                     <th>İşlem</th>
                 </tr>
             </thead>
 
             <tbody>
+
                 {% for deck in decks %}
-                <tr>
+
+                <tr id="deck-row-{{ deck.id }}">
+
                     <td>
                         <div>
                             <strong>{{ deck.title }}</strong>
@@ -52,7 +58,9 @@
                         {% if deck.creator %}
                             {{ deck.creator.username }}
                         {% else %}
-                            <span class="text-muted">Silinmiş kullanıcı</span>
+                            <span class="text-muted">
+                                Silinmiş kullanıcı
+                            </span>
                         {% endif %}
                     </td>
 
@@ -62,19 +70,41 @@
 
                     <td>
                         {% if deck.difficulty_level == 'beginner' %}
-                            <span class="badge bg-label-primary">Beginner</span>
+                            <span class="badge bg-label-primary">
+                                Beginner
+                            </span>
                         {% elif deck.difficulty_level == 'intermediate' %}
-                            <span class="badge bg-label-primary">Intermediate</span>
+                            <span class="badge bg-label-primary">
+                                Intermediate
+                            </span>
                         {% else %}
-                            <span class="badge bg-label-primary">Advanced</span>
+                            <span class="badge bg-label-primary">
+                                Advanced
+                            </span>
                         {% endif %}
                     </td>
 
                     <td>
                         {% if deck.visibility == 'public' %}
-                            <span class="badge bg-label-primary">Public</span>
+                            <span class="badge bg-label-primary">
+                                Public
+                            </span>
                         {% else %}
-                            <span class="badge bg-label-secondary">Private</span>
+                            <span class="badge bg-label-secondary">
+                                Private
+                            </span>
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        {% if deck.is_active %}
+                            <span class="badge bg-label-primary">
+                                Aktif
+                            </span>
+                        {% else %}
+                            <span class="badge bg-label-secondary">
+                                Pasif
+                            </span>
                         {% endif %}
                     </td>
 
@@ -84,7 +114,7 @@
                         </span>
                     </td>
 
-                    <td>
+                    <td class="text-nowrap">
                         <a
                             href="{% url 'admin_deck_detail' deck.pk %}"
                             class="btn btn-sm btn-outline-secondary"
@@ -92,7 +122,6 @@
                         >
                             <i class="bx bx-show"></i>
                         </a>
-
                         <a
                             href="{% url 'admin_deck_edit' deck.pk %}"
                             class="btn btn-sm btn-outline-primary"
@@ -101,64 +130,85 @@
                             <i class="bx bx-edit"></i>
                         </a>
 
-                        <form
-                            method="post"
-                            action="{% url 'admin_deck_delete' deck.pk %}"
-                            class="d-inline"
-                            onsubmit="return confirm('{{ deck.title }} destesini silmek istediğinize emin misiniz? Bu destedeki kartlar da silinecek.');"
+                        <button
+                            type="button"
+                            class="btn btn-sm btn-outline-danger"
+                            title="Desteyi Sil"
+                            onclick="openAdminDeleteModal(
+                                {{ deck.id }},
+                                '{{ deck.title|escapejs }}'
+                            )"
                         >
-                            {% csrf_token %}
+                            <i class="bx bx-trash"></i>
+                        </button>
 
-                            <button
-                                type="submit"
-                                class="btn btn-sm btn-outline-danger"
-                                title="Desteyi Sil"
-                            >
-                                <i class="bx bx-trash"></i>
-                            </button>
-                        </form>
                     </td>
+
                 </tr>
 
                 {% empty %}
+
                 <tr>
-                    <td colspan="7" class="text-center py-4 text-muted">
+                    <td colspan="8" class="text-center py-4 text-muted">
                         Henüz deste bulunmuyor.
                     </td>
                 </tr>
+
                 {% endfor %}
+
             </tbody>
+
         </table>
     </div>
+
 </div>
+
 {% if edit_deck %}
-<div class="modal fade" id="editDeckModal" tabindex="-1" aria-hidden="true">
+
+<div
+    class="modal fade"
+    id="editDeckModal"
+    tabindex="-1"
+    aria-hidden="true"
+>
     <div class="modal-dialog modal-lg modal-dialog-centered">
+
         <div class="modal-content">
 
             <div class="modal-header">
+
                 <div>
-                    <h5 class="modal-title mb-1">Desteyi Düzenle</h5>
+                    <h5 class="modal-title mb-1">
+                        Desteyi Düzenle
+                    </h5>
+
                     <small class="text-muted">
                         {{ edit_deck.title }} bilgilerinin düzenlenmesi
                     </small>
                 </div>
 
-                <a href="{% url 'admin_decks' %}" class="btn-close"></a>
+                <a
+                    href="{% url 'admin_decks' %}"
+                    class="btn-close"
+                ></a>
+
             </div>
 
             <form
                 method="post"
                 action="{% url 'admin_deck_edit' edit_deck.pk %}"
             >
+
                 {% csrf_token %}
 
                 <div class="modal-body">
 
                     <div class="row g-3">
-
                         <div class="col-12">
-                            <label class="form-label">Deste Adı</label>
+
+                            <label class="form-label">
+                                Deste Adı
+                            </label>
 
                             <input
                                 type="text"
@@ -168,67 +218,138 @@
                                 maxlength="100"
                                 required
                             >
+
                         </div>
 
                         <div class="col-12">
-                            <label class="form-label">Açıklama</label>
+
+                            <label class="form-label">
+                                Açıklama
+                            </label>
 
                             <textarea
                                 name="description"
                                 class="form-control"
                                 rows="3"
                             >{{ edit_deck.description }}</textarea>
-                        </div>
 
-                        <div class="col-md-6">
-                            <label class="form-label">Kategori</label>
-
-                            <select name="category" class="form-select" required>
-                                {% for category in categories %}
-                                    <option
-                                        value="{{ category.id }}"
-                                        {% if edit_deck.category_id == category.id %}selected{% endif %}
-                                    >
-                                        {{ category.name }}
-                                    </option>
-                                {% endfor %}
-                            </select>
                         </div>
 
                         <div class="col-md-3">
-                            <label class="form-label">Seviye</label>
+
+                            <label class="form-label">
+                                Kategori
+                            </label>
+
+                            <select
+                                name="category"
+                                class="form-select"
+                                required
+                            >
+
+                                {% for category in categories %}
+
+                                <option
+                                    value="{{ category.id }}"
+                                    {% if edit_deck.category_id == category.id %}
+                                        selected
+                                    {% endif %}
+                                >
+                                    {{ category.name }}
+                                </option>
+
+                                {% endfor %}
+
+                            </select>
+
+                        </div>
+
+                        <div class="col-md-3">
+
+                            <label class="form-label">
+                                Seviye
+                            </label>
 
                             <select
                                 name="difficulty_level"
                                 class="form-select"
                             >
                                 {% for value, label in difficulty_choices %}
-                                    <option
-                                        value="{{ value }}"
-                                        {% if edit_deck.difficulty_level == value %}selected{% endif %}
-                                    >
-                                        {{ label }}
-                                    </option>
+
+                                <option
+                                    value="{{ value }}"
+                                    {% if edit_deck.difficulty_level == value %}
+                                        selected
+                                    {% endif %}
+                                >
+                                    {{ label }}
+                                </option>
+
                                 {% endfor %}
+
                             </select>
+
                         </div>
 
                         <div class="col-md-3">
-                            <label class="form-label">Görünürlük</label>
+
+                            <label class="form-label">
+                                Görünürlük
+                            </label>
 
                             <select
                                 name="visibility"
                                 class="form-select"
                             >
+
                                 {% for value, label in visibility_choices %}
-                                    <option
-                                        value="{{ value }}"
-                                        {% if edit_deck.visibility == value %}selected{% endif %}
-                                    >
-                                        {{ label }}
-                                    </option>
+
+                                <option
+                                    value="{{ value }}"
+                                    {% if edit_deck.visibility == value %}
+                                        selected
+                                    {% endif %}
+                                >
+                                    {{ label }}
+                                </option>
+
                                 {% endfor %}
+
                             </select>
+
+                        </div>
+
+                        <div class="col-md-3">
+
+                            <label class="form-label">
+                                Durum
+                            </label>
+
+                            <select
+                                name="is_active"
+                                class="form-select"
+                            >
+
+                                <option
+                                    value="on"
+                                    {% if edit_deck.is_active %}
+                                        selected
+                                    {% endif %}
+                                >
+                                    Aktif
+                                </option>
+
+                                <option
+                                    value="off"
+                                    {% if not edit_deck.is_active %}
+                                        selected
+                                    {% endif %}
+                                >
+                                    Pasif
+                                </option>
+
+                            </select>
+
                         </div>
 
                     </div>
@@ -260,16 +381,213 @@
     </div>
 </div>
 
-<script>
-    document.addEventListener('DOMContentLoaded', function () {
-        const modalElement = document.getElementById('editDeckModal');
-
-        if (modalElement) {
-            const editModal = new bootstrap.Modal(modalElement);
-            editModal.show();
-        }
-    });
-</script>
 {% endif %}
+
+<div
+    class="modal fade"
+    id="adminDeleteDeckModal"
+    tabindex="-1"
+    aria-hidden="true"
+>
+
+    <div class="modal-dialog modal-dialog-centered">
+
+        <div
+            class="modal-content border-0 shadow-lg"
+            style="border-radius: 20px;"
+        >
+
+            <button
+                type="button"
+                class="btn-close position-absolute top-0 end-0 mt-3 me-3"
+                data-bs-dismiss="modal"
+                aria-label="Close"
+                style="z-index: 10;"
+            ></button>
+
+
+            <div class="modal-body p-4">
+
+                <h4 class="fw-bold mb-3">
+                    Desteyi Sil
+                </h4>
+
+                <p
+                    class="mb-4"
+                    style="color: #697a8d; font-size: 1rem;"
+                >
+                    <span id="adminDeleteDeckName"></span>
+                    destesini silmek istediğinize emin misiniz?
+                    Bu destedeki kartlar da silinecek.
+                </p>
+
+                <input
+                    type="hidden"
+                    id="adminDeleteDeckId"
+                >
+
+                <div class="d-flex justify-content-end gap-3">
+
+                    <button
+                        type="button"
+                        class="btn bg-white border px-4 py-2"
+                        data-bs-dismiss="modal"
+                    >
+                        İptal
+                    </button>
+
+                    <button
+                        type="button"
+                        class="btn btn-danger px-4 py-2"
+                        id="adminConfirmDeleteBtn"
+                    >
+                        Evet, Sil
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+
+<script>
+
+    function openAdminDeleteModal(deckId, deckTitle) {
+
+        document.getElementById('adminDeleteDeckId').value = deckId;
+
+        document.getElementById('adminDeleteDeckName').textContent =
+            `"${deckTitle}"`;
+
+        const deleteModal = new bootstrap.Modal(
+            document.getElementById('adminDeleteDeckModal')
+        );
+
+        deleteModal.show();
+    }
+
+    document
+        .getElementById('adminConfirmDeleteBtn')
+        .addEventListener('click', async function () {
+
+            const deckId =
+                document.getElementById('adminDeleteDeckId').value;
+
+            try {
+
+                const response = await fetch(
+                    `/admin-panel/decks/${deckId}/delete/`,
+                    {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRFToken': getCookie('csrftoken')
+                        }
+                    }
+                );
+
+                if (!response.ok) {
+                    throw new Error('Silme işlemi başarısız.');
+                }
+
+                const modalElement =
+                    document.getElementById('adminDeleteDeckModal');
+
+                const modalInstance =
+                    bootstrap.Modal.getInstance(modalElement);
+
+                modalInstance.hide();
+
+
+                const deckRow =
+                    document.getElementById(`deck-row-${deckId}`);
+
+                if (deckRow) {
+                    deckRow.remove();
+                }
+
+            } catch (error) {
+
+                console.error(
+                    'Admin deste silme hatası:',
+                    error
+                );
+
+                alert(
+                    'Deste silinirken bir hata oluştu.'
+                );
+
+            }
+
+        });
+
+    {% if edit_deck %}
+
+    document.addEventListener(
+        'DOMContentLoaded',
+        function () {
+
+            const modalElement =
+                document.getElementById('editDeckModal');
+
+            if (modalElement) {
+
+                const editModal =
+                    new bootstrap.Modal(modalElement);
+
+                editModal.show();
+            }
+        }
+    );
+
+    {% endif %}
+
+    function getCookie(name) {
+
+        let cookieValue = null;
+
+        if (document.cookie && document.cookie !== '') {
+
+            const cookies =
+                document.cookie.split(';');
+
+            for (
+                let i = 0;
+                i < cookies.length;
+                i++
+            ) {
+
+                const cookie =
+                    cookies[i].trim();
+
+                if (
+                    cookie.substring(
+                        0,
+                        name.length + 1
+                    ) === (name + '=')
+                ) {
+
+                    cookieValue =
+                        decodeURIComponent(
+                            cookie.substring(
+                                name.length + 1
+                            )
+                        );
+
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+
+</script>
 
 {% endblock %}

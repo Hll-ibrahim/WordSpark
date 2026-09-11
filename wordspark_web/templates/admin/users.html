@@ -8,150 +8,24 @@
         <p class="text-muted mb-0">WordSpark kullanıcılarını yönet</p>
     </div>
 
-   {% if edit_user %}
-<div class="modal fade" id="editUserModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
-        <div class="modal-content">
-
-            <div class="modal-header">
-                <div>
-                    <h5 class="modal-title mb-1">Kullanıcıyı Düzenle</h5>
-                    <small class="text-muted">
-                        {{ edit_user.username }} kullanıcısının bilgilerini güncelle
-                    </small>
-                </div>
-
-                <a href="{% url 'admin_users' %}" class="btn-close"></a>
-            </div>
-
-            <form method="post" action="{% url 'admin_user_edit' edit_user.pk %}">
-                {% csrf_token %}
-
-                <div class="modal-body">
-
-                    <div class="row g-3">
-
-                        <div class="col-md-6">
-                            <label class="form-label">Kullanıcı Adı</label>
-                            <input
-                                type="text"
-                                name="username"
-                                class="form-control"
-                                value="{{ edit_user.username }}"
-                                required
-                            >
-                        </div>
-
-                        <div class="col-md-6">
-                            <label class="form-label">E-posta</label>
-                            <input
-                                type="email"
-                                name="email"
-                                class="form-control"
-                                value="{{ edit_user.email }}"
-                                required
-                            >
-                        </div>
-
-                        <div class="col-md-6">
-                            <label class="form-label">Ad</label>
-                            <input
-                                type="text"
-                                name="first_name"
-                                class="form-control"
-                                value="{{ edit_user.first_name }}"
-                            >
-                        </div>
-
-                        <div class="col-md-6">
-                            <label class="form-label">Soyad</label>
-                            <input
-                                type="text"
-                                name="last_name"
-                                class="form-control"
-                                value="{{ edit_user.last_name }}"
-                            >
-                        </div>
-
-                        <div class="col-md-6">
-                            <label class="form-label">Rol</label>
-                            <select name="role" class="form-select">
-                                {% for value, label in role_choices %}
-                                    <option
-                                        value="{{ value }}"
-                                        {% if edit_user.role == value %}selected{% endif %}
-                                    >
-                                        {{ label }}
-                                    </option>
-                                {% endfor %}
-                            </select>
-                        </div>
-
-                        <div class="col-md-6 d-flex align-items-center">
-                            <div class="form-check mt-4">
-                                <input
-                                    type="checkbox"
-                                    name="is_active"
-                                    class="form-check-input"
-                                    id="is_active"
-                                    {% if edit_user.is_active %}checked{% endif %}
-                                >
-
-                                <label class="form-check-label" for="is_active">
-                                    Kullanıcı aktif
-                                </label>
-                            </div>
-                        </div>
-
-                    </div>
-
-                </div>
-
-                <div class="modal-footer">
-                    <a
-                        href="{% url 'admin_users' %}"
-                        class="btn btn-outline-secondary"
-                    >
-                        İptal
-                    </a>
-
-                    <button type="submit" class="btn btn-primary">
-                        <i class="bx bx-save me-1"></i>
-                        Değişiklikleri Kaydet
-                    </button>
-                </div>
-
-            </form>
-
-        </div>
-    </div>
-</div>
-
-<script>
-    document.addEventListener('DOMContentLoaded', function () {
-        const modalElement = document.getElementById('editUserModal');
-
-        if (modalElement) {
-            const editModal = new bootstrap.Modal(modalElement);
-            editModal.show();
-        }
-    });
-</script>
-{% endif %}
-
-    <a href="{% url 'admin_dashboard' %}" class="btn btn-outline-secondary">
+    <a
+        href="{% url 'admin_dashboard' %}"
+        class="btn btn-outline-secondary"
+    >
         <i class="bx bx-arrow-back me-1"></i>
         Panele Dön
     </a>
 </div>
-
 <div class="card">
+
     <div class="card-header">
         <h5 class="mb-0">Tüm Kullanıcılar</h5>
     </div>
 
     <div class="table-responsive">
+
         <table class="table table-hover mb-0">
+
             <thead>
                 <tr>
                     <th>Kullanıcı</th>
@@ -164,12 +38,17 @@
             </thead>
 
             <tbody>
+
                 {% for user in users %}
-                <tr>
+
+                <tr id="user-row-{{ user.id }}">
+
                     <td>
+
                         <div class="d-flex align-items-center">
 
                             {% if user.profile_image %}
+
                                 <img
                                     src="{{ user.profile_image.url }}"
                                     alt="{{ user.username }}"
@@ -178,40 +57,70 @@
                                     height="40"
                                     style="object-fit: cover;"
                                 >
+
                             {% else %}
+
                                 <div
                                     class="rounded-circle bg-label-primary d-flex align-items-center justify-content-center me-2"
                                     style="width: 40px; height: 40px;"
                                 >
                                     <i class="bx bx-user"></i>
                                 </div>
+
                             {% endif %}
 
                             <div>
-                                <strong>{{ user.username }}</strong>
+
+                                <strong>
+                                    {{ user.username }}
+                                </strong>
 
                                 {% if user.first_name or user.last_name %}
+
                                     <div class="text-muted small">
-                                        {{ user.first_name }} {{ user.last_name }}
+                                        {{ user.first_name }}
+                                        {{ user.last_name }}
                                     </div>
+
                                 {% endif %}
+
                             </div>
 
                         </div>
+
                     </td>
 
-                    <td>{{ user.email }}</td>
+                    <td>
+                        {{ user.email }}
+                    </td>
 
                     <td>
                         {% if user.is_superuser %}
-                            <span class="badge bg-label-primary">Super Admin</span>
+
+                            <span class="badge bg-label-primary">
+                                Super Admin
+                            </span>
+
                         {% elif user.role == 'admin' %}
-                            <span class="badge bg-label-primary">Admin</span>
+
+                            <span class="badge bg-label-primary">
+                                Admin
+                            </span>
+
                         {% elif user.role == 'teacher' %}
-                            <span class="badge bg-label-primary">Öğretmen</span>
+
+                            <span class="badge bg-label-primary">
+                                Öğretmen
+                            </span>
+
                         {% else %}
-                            <span class="badge bg-label-primary">Öğrenci</span>
+
+                            <span class="badge bg-label-primary">
+                                Öğrenci
+                            </span>
+
                         {% endif %}
+
                     </td>
 
                     <td>
@@ -220,13 +129,22 @@
 
                     <td>
                         {% if user.is_active %}
-                            <span class="badge bg-label-success">Aktif</span>
+
+                            <span class="badge bg-label-primary">
+                                Aktif
+                            </span>
+
                         {% else %}
-                            <span class="badge bg-label-secondary">Pasif</span>
+
+                            <span class="badge bg-label-secondary">
+                                Pasif
+                            </span>
+
                         {% endif %}
+
                     </td>
 
-                    <td>
+                    <td class="text-nowrap">
                         <a
                             href="{% url 'admin_user_edit' user.pk %}"
                             class="btn btn-sm btn-outline-primary"
@@ -236,35 +154,465 @@
                         </a>
 
                         {% if user.pk != request.user.pk %}
-                        <form
-                            method="post"
-                            action="{% url 'admin_user_delete' user.pk %}"
-                            class="d-inline"
-                            onsubmit="return confirm('{{ user.username }} kullanıcısını silmek istediğinize emin misiniz?');"
-                        >
-                            {% csrf_token %}
+
                             <button
-                                type="submit"
+                                type="button"
                                 class="btn btn-sm btn-outline-danger"
                                 title="Sil"
+                                onclick="openAdminUserDeleteModal(
+                                    {{ user.id }},
+                                    '{{ user.username|escapejs }}'
+                                )"
                             >
                                 <i class="bx bx-trash"></i>
                             </button>
-                        </form>
+
                         {% endif %}
+
                     </td>
+
                 </tr>
 
                 {% empty %}
+
                 <tr>
                     <td colspan="6" class="text-center py-4 text-muted">
                         Henüz kullanıcı bulunmuyor.
                     </td>
                 </tr>
+
                 {% endfor %}
+
             </tbody>
         </table>
     </div>
 </div>
+
+{% if edit_user %}
+
+<div
+    class="modal fade"
+    id="editUserModal"
+    tabindex="-1"
+    aria-hidden="true"
+>
+
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+
+        <div class="modal-content">
+
+            <div class="modal-header">
+
+                <div>
+
+                    <h5 class="modal-title mb-1">
+                        Kullanıcıyı Düzenle
+                    </h5>
+
+                    <small class="text-muted">
+                        {{ edit_user.username }}
+                        kullanıcısının bilgilerini güncelle
+                    </small>
+
+                </div>
+
+                <a
+                    href="{% url 'admin_users' %}"
+                    class="btn-close"
+                ></a>
+
+            </div>
+
+            <form
+                method="post"
+                action="{% url 'admin_user_edit' edit_user.pk %}"
+            >
+
+                {% csrf_token %}
+
+                <div class="modal-body">
+
+                    <div class="row g-3">
+
+                        <div class="col-md-6">
+
+                            <label class="form-label">
+                                Kullanıcı Adı
+                            </label>
+
+                            <input
+                                type="text"
+                                name="username"
+                                class="form-control"
+                                value="{{ edit_user.username }}"
+                                required
+                            >
+
+                        </div>
+
+                        <div class="col-md-6">
+
+                            <label class="form-label">
+                                E-posta
+                            </label>
+
+                            <input
+                                type="email"
+                                name="email"
+                                class="form-control"
+                                value="{{ edit_user.email }}"
+                                required
+                            >
+
+                        </div>
+
+                        <div class="col-md-6">
+
+                            <label class="form-label">
+                                Ad
+                            </label>
+
+                            <input
+                                type="text"
+                                name="first_name"
+                                class="form-control"
+                                value="{{ edit_user.first_name }}"
+                            >
+
+                        </div>
+
+                        <div class="col-md-6">
+
+                            <label class="form-label">
+                                Soyad
+                            </label>
+
+                            <input
+                                type="text"
+                                name="last_name"
+                                class="form-control"
+                                value="{{ edit_user.last_name }}"
+                            >
+
+                        </div>
+
+                        <div class="col-md-6">
+
+                            <label class="form-label">
+                                Rol
+                            </label>
+
+                            <select
+                                name="role"
+                                class="form-select"
+                            >
+
+                                <option
+                                    value="student"
+                                    {% if edit_user.role == 'student' %}
+                                        selected
+                                    {% endif %}
+                                >
+                                    Öğrenci
+                                </option>
+
+                            </select>
+
+                        </div>
+
+                        <div class="col-md-6 d-flex align-items-center">
+
+                            <div class="form-check mt-4">
+
+                                <input
+                                    type="checkbox"
+                                    name="is_active"
+                                    class="form-check-input"
+                                    id="is_active"
+                                    {% if edit_user.is_active %}
+                                        checked
+                                    {% endif %}
+                                >
+
+                                <label
+                                    class="form-check-label"
+                                    for="is_active"
+                                >
+                                    Kullanıcı aktif
+                                </label>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <div class="modal-footer">
+
+                    <a
+                        href="{% url 'admin_users' %}"
+                        class="btn btn-outline-secondary"
+                    >
+                        İptal
+                    </a>
+
+                    <button
+                        type="submit"
+                        class="btn btn-primary"
+                    >
+                        <i class="bx bx-save me-1"></i>
+                        Değişiklikleri Kaydet
+                    </button>
+
+                </div>
+
+            </form>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endif %}
+
+<div
+    class="modal fade"
+    id="adminDeleteUserModal"
+    tabindex="-1"
+    aria-hidden="true"
+>
+
+    <div class="modal-dialog modal-dialog-centered">
+
+        <div
+            class="modal-content border-0 shadow-lg"
+            style="border-radius: 20px; background-color: #ffffff;"
+        >
+
+            <button
+                type="button"
+                class="btn-close position-absolute top-0 end-0 mt-3 me-3"
+                data-bs-dismiss="modal"
+                aria-label="Close"
+                style="z-index: 10;"
+            ></button>
+
+
+            <div class="modal-body p-4">
+
+                <h4 class="fw-bold mb-3">
+                    Kullanıcıyı Sil
+                </h4>
+
+                <p
+                    class="mb-4"
+                    style="color: #697a8d; font-size: 1rem;"
+                >
+                    <span id="adminDeleteUserName"></span>
+                    kullanıcısını silmek istediğinize emin misiniz?
+                </p>
+
+                <input
+                    type="hidden"
+                    id="adminDeleteUserId"
+                >
+
+                <div class="d-flex justify-content-end gap-3 mt-2">
+
+                    <button
+                        type="button"
+                        class="btn bg-white border px-4 py-2"
+                        data-bs-dismiss="modal"
+                    >
+                        İptal
+                    </button>
+
+                    <button
+                        type="button"
+                        class="btn btn-danger px-4 py-2"
+                        id="adminConfirmUserDeleteBtn"
+                    >
+                        Evet, Sil
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+
+<script>
+
+    {% if edit_user %}
+
+    document.addEventListener(
+        'DOMContentLoaded',
+        function () {
+
+            const modalElement =
+                document.getElementById('editUserModal');
+
+            if (modalElement) {
+
+                const editModal =
+                    new bootstrap.Modal(modalElement);
+
+                editModal.show();
+
+            }
+        }
+    );
+
+    {% endif %}
+
+    function openAdminUserDeleteModal(
+        userId,
+        username
+    ) {
+
+        document.getElementById(
+            'adminDeleteUserId'
+        ).value = userId;
+
+        document.getElementById(
+            'adminDeleteUserName'
+        ).textContent = `"${username}"`;
+
+        const deleteModal =
+            new bootstrap.Modal(
+                document.getElementById(
+                    'adminDeleteUserModal'
+                )
+            );
+
+        deleteModal.show();
+    }
+
+    document
+        .getElementById('adminConfirmUserDeleteBtn')
+        .addEventListener(
+            'click',
+            async function () {
+
+                const userId =
+                    document.getElementById(
+                        'adminDeleteUserId'
+                    ).value;
+
+                try {
+
+                    const response =
+                        await fetch(
+                            `/admin-panel/users/${userId}/delete/`,
+                            {
+                                method: 'POST',
+                                headers: {
+                                    'X-CSRFToken':
+                                        getCookie('csrftoken')
+                                }
+                            }
+                        );
+
+                    if (!response.ok) {
+                        throw new Error(
+                            'Silme işlemi başarısız.'
+                        );
+                    }
+
+
+                    const modalElement =
+                        document.getElementById(
+                            'adminDeleteUserModal'
+                        );
+
+                    const modalInstance =
+                        bootstrap.Modal.getInstance(
+                            modalElement
+                        );
+
+                    modalInstance.hide();
+
+
+                    const userRow =
+                        document.getElementById(
+                            `user-row-${userId}`
+                        );
+
+                    if (userRow) {
+                        userRow.remove();
+                    }
+
+                } catch (error) {
+
+                    console.error(
+                        'Admin kullanıcı silme hatası:',
+                        error
+                    );
+
+                    alert(
+                        'Kullanıcı silinirken bir hata oluştu.'
+                    );
+
+                }
+
+            }
+        );
+
+    function getCookie(name) {
+
+        let cookieValue = null;
+
+        if (
+            document.cookie &&
+            document.cookie !== ''
+        ) {
+
+            const cookies =
+                document.cookie.split(';');
+
+
+            for (
+                let i = 0;
+                i < cookies.length;
+                i++
+            ) {
+
+                const cookie =
+                    cookies[i].trim();
+
+
+                if (
+                    cookie.substring(
+                        0,
+                        name.length + 1
+                    ) === (name + '=')
+                ) {
+
+                    cookieValue =
+                        decodeURIComponent(
+                            cookie.substring(
+                                name.length + 1
+                            )
+                        );
+
+                    break;
+
+                }
+            }
+        }
+        return cookieValue;
+    }
+</script>
 
 {% endblock %}
