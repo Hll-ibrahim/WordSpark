@@ -4,6 +4,16 @@
 {% block content %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
+<style>
+  .activity-row {
+    transition: background-color 0.2s ease;
+    cursor: pointer;
+  }
+  .activity-row:hover {
+    background-color: #f3f4f6; 
+  }
+</style>
+
 <div class="container-xxl flex-grow-1 container-p-y">
   
   <div class="mb-5">
@@ -65,11 +75,12 @@
   </div>
 
   <h4 class="fw-bold mb-3 text-dark">Son Öğrenilenler</h4>
-  <div class="card shadow-none border" style="border-radius: 16px;">
+  <div class="card shadow-none border" style="border-radius: 16px; overflow: hidden;">
     <div class="card-body p-0">
       
       {% for activity in recent_activities %}
-      <div class="d-flex align-items-center justify-content-between p-4 {% if not forloop.last %}border-bottom{% endif %}">
+      
+      <a href="{% url 'activity_detail' activity.id %}" class="d-flex align-items-center justify-content-between p-4 text-decoration-none activity-row {% if not forloop.last %}border-bottom{% endif %}">
         
         <div class="d-flex align-items-start" style="width: 40%;">
           <i class="bx bx-book-bookmark fs-3 text-dark me-3 mt-1"></i>
@@ -93,7 +104,7 @@
             <span class="text-muted small">{{ activity.created_at|timesince }} önce</span>
         </div>
 
-      </div>
+      </a>
 
       <script>
         document.addEventListener("DOMContentLoaded", function() {

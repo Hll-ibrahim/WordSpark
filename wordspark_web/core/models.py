@@ -29,7 +29,7 @@ class User(AbstractUser):
     profile_image = models.ImageField(upload_to='profile_images/', blank=True, null=True)
     bio = models.TextField(max_length=300, blank=True)
     native_language = models.CharField(max_length=2, choices=LANGUAGE_CHOICES, default='TR')
-    role = models.CharField(max_length=20,choices=ROLE_CHOICES,default='student')
+    role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='student')
     total_xp = models.PositiveIntegerField(default=0)
 
     def __str__(self):
@@ -62,7 +62,7 @@ class UserLoginHistory(models.Model):
         return f"{self.user.username} - {self.login_date}-{self.logged_in}"
 
 class Category(models.Model):
-    name = models.CharField(max_length=100, help_text="Daily words, academic, business, travel, etc.")
+    name = models.CharField(max_length=100)
     icon_name = models.CharField(max_length=50, blank=True)
 
     def __str__(self):
@@ -108,7 +108,7 @@ class Card(models.Model):
 class UserDeckProgress(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='deck_progress')
     deck = models.ForeignKey(Deck, on_delete=models.CASCADE, related_name='user_progress')
-    total_study_time = models.PositiveIntegerField(default=0, help_text="Study time in minutes.")
+    total_study_time = models.PositiveIntegerField(default=0)
     last_studied_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
@@ -122,10 +122,7 @@ class UserDeckProgress(models.Model):
 class UserCardProgress(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='card_progress')
     card = models.ForeignKey(Card, on_delete=models.CASCADE, related_name='user_progress')
-    repetition_level = models.PositiveIntegerField(
-        default=0,
-        help_text=("Repetition level: 0 = New, 1 = 1 day, 2 = 3 days, 3 = 1 week, 4 = 1 month.")
-    )
+    repetition_level = models.PositiveIntegerField(default=0)
     next_review_at = models.DateTimeField(default=timezone.now)
     repetition_count = models.PositiveIntegerField(default=0)
     last_studied_at = models.DateTimeField(null=True, blank=True)
@@ -140,7 +137,7 @@ class UserCardProgress(models.Model):
 
 class Quiz(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='quizzes')
-    deck = models.ForeignKey(Deck, on_delete=models.CASCADE, related_name='quizzes',null=True,blank=True)
+    deck = models.ForeignKey(Deck, on_delete=models.CASCADE, related_name='quizzes', null=True, blank=True)
     total_questions = models.PositiveIntegerField()
     created_at = models.DateTimeField(auto_now_add=True)
     completed_at = models.DateTimeField(null=True, blank=True)
@@ -214,23 +211,6 @@ class LearningActivity(models.Model):
     def __str__(self):
         return f"{self.user.username} - {self.activity_type}"
 
-class UserSettings(models.Model):
-    THEME_CHOICES = [
-        ('light', 'Light'),
-        ('dark', 'Dark'),
-    ]
-    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='settings')
-    theme = models.CharField(max_length=10, choices=THEME_CHOICES, default='light')
-    study_reminders = models.BooleanField(default=True)
-    quiz_notifications = models.BooleanField(default=True)
-    auto_card_transition = models.BooleanField(default=False)
-    card_transition_duration = models.PositiveIntegerField(default=5, help_text="Duration in seconds.")
-    sound_effects = models.BooleanField(default=True)
-    card_pronunciations = models.BooleanField(default=True)
-
-    def __str__(self):
-        return f"{self.user.username} - Settings"
-
 class EmailVerification(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='email_verifications')
     code = models.CharField(max_length=6)
@@ -252,7 +232,6 @@ class StudySession(models.Model):
     def __str__(self):
         return f"{self.user.username} - {self.deck.title} - {self.created_at.strftime('%d.%m.%Y')}"
 
-
 class UserSettings(models.Model):
     THEME_CHOICES = [
         ('light', 'Açık'),
@@ -260,16 +239,12 @@ class UserSettings(models.Model):
     ]
 
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='settings')
-
     theme = models.CharField(max_length=10, choices=THEME_CHOICES, default='light')
-
     study_reminders = models.BooleanField(default=True)
     quiz_notifications = models.BooleanField(default=True)
-
     auto_card_transition = models.BooleanField(default=False)
     transition_duration = models.IntegerField(default=5)  
     shuffle_cards = models.BooleanField(default=True)
-
     sound_effects = models.BooleanField(default=True)
     pronunciations = models.BooleanField(default=True)
 

@@ -3,7 +3,10 @@ from datetime import timedelta
 import json
 import random
 import re
+from django.shortcuts import render, get_object_or_404
+from .models import StudySession, Quiz
 from django.db import models
+from django.db.models import Sum, Avg, Count
 from django.db.models import Count, Exists, OuterRef, Q, F, Sum, Avg
 from django.contrib import messages
 from django.contrib.auth.views import LoginView, LogoutView, PasswordChangeView, PasswordResetConfirmView, PasswordResetView
@@ -1665,3 +1668,37 @@ class DashboardView(APIView):
             'popular_decks': popular_decks,
             'recent_activities': recent_activities,
         })
+
+@login_required
+def activity_detail_view(request, activity_id):
+    session = get_object_or_404(StudySession, id=activity_id, user=request.user)
+    quizzes = Quiz.objects.filter(user=request.user, deck=session.deck).order_by('-created_at')
+    
+    quiz_history = []
+    total_success_sum = 0
+    quiz_count = quizzes.count()
+
+    for q in quizzes:
+        correct_count = q.answers.filter(is_correct=True).count()
+        wrong_count = q.answers.filter(is_correct=False).count()
+        
+        q_total = q.total_questions if q.total_questions > 0 else (correct_count + wrong_count)
+        q_success = (correct_count / q_total * 100) if q_total > 0 else 0
+        total_success_sum += q_success
+        
+        quiz_history.append({
+            'quiz': q,
+            'correct': correct_count,
+            'wrong': wrong_count,
+            'total': q_total
+        })
+        
+    avg_success = round(total_success_sum / quiz_count, 1) if quiz_count > 0 else 0
+
+    context = {
+        'session': session,
+        'avg_success': avg_success,
+        'quiz_history': quiz_history,
+    }
+    
+    return render(request, 'activity_detail.html', context)
