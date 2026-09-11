@@ -226,6 +226,7 @@ class StudySession(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='study_sessions')
     deck = models.ForeignKey(Deck, on_delete=models.CASCADE)
     duration_minutes = models.IntegerField(default=0)
+    duration_seconds = models.IntegerField(default=0)
     success_rate = models.FloatField(default=0.0)
     cards_learned = models.IntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)

@@ -212,7 +212,8 @@
             'Content-Type': 'application/json',
             'X-CSRFToken': csrftoken
         },
-        body: JSON.stringify({ 'is_known': isKnown })
+        body: JSON.stringify({ 
+          'is_known': isKnown})
     }).then(response => {
         if (currentIndex < cards.length - 1) {
           currentIndex++;

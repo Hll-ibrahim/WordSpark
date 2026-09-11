@@ -57,12 +57,12 @@
         
         <div class="col-md-3 mb-4 mb-md-0">
           <ul class="list-unstyled mb-0 fs-5" id="weekly-minutes-list">
-            <li class="d-flex justify-content-between mb-2"><span class="text-dark">Pazartesi</span> <span class="fw-bold">{{ weekly_minutes.0 }} dk</span></li>
-            <li class="d-flex justify-content-between mb-2"><span class="text-dark">Salı</span> <span class="fw-bold">{{ weekly_minutes.1 }} dk</span></li>
-            <li class="d-flex justify-content-between mb-2"><span class="text-dark">Çarşamba</span> <span class="fw-bold">{{ weekly_minutes.2 }} dk</span></li>
-            <li class="d-flex justify-content-between mb-2"><span class="text-dark">Perşembe</span> <span class="fw-bold">{{ weekly_minutes.3 }} dk</span></li>
-            <li class="d-flex justify-content-between mb-2"><span class="text-dark">Cuma</span> <span class="fw-bold">{{ weekly_minutes.4 }} dk</span></li>
-            <li class="d-flex justify-content-between mb-2"><span class="text-dark">Cumartesi</span> <span class="fw-bold">{{ weekly_minutes.5 }} dk</span></li>
+            <li class="d-flex justify-content-between mb-2"><span class="text-dark">Pazartesi</span> <span class="fw-bold">{{ weekly_minutes.0 }} dk {{ weekly_seconds.0 }} s</span></li>
+            <li class="d-flex justify-content-between mb-2"><span class="text-dark">Salı</span> <span class="fw-bold">{{ weekly_minutes.1 }} dk {{ weekly_seconds.1 }} s</span></li>
+            <li class="d-flex justify-content-between mb-2"><span class="text-dark">Çarşamba</span> <span class="fw-bold">{{ weekly_minutes.2 }} dk {{ weekly_seconds.2 }} s</span></li>
+            <li class="d-flex justify-content-between mb-2"><span class="text-dark">Perşembe</span> <span class="fw-bold">{{ weekly_minutes.3 }} dk {{ weekly_seconds.3 }} s</span></li>
+            <li class="d-flex justify-content-between mb-2"><span class="text-dark">Cuma</span> <span class="fw-bold">{{ weekly_minutes.4 }} dk {{ weekly_seconds.4 }} s</span></li>
+            <li class="d-flex justify-content-between mb-2"><span class="text-dark">Cumartesi</span> <span class="fw-bold">{{ weekly_minutes.5 }} dk {{ weekly_seconds.5 }} s</span></li>
             <li class="d-flex justify-content-between"><span class="text-dark">Pazar</span> <span class="fw-bold">{{ weekly_minutes.6 }} dk</span></li>
           </ul>
         </div>
@@ -80,7 +80,7 @@
       
       {% for activity in recent_activities %}
       
-      <a href="{% url 'activity_detail' activity.id %}" class="d-flex align-items-center justify-content-between p-4 text-decoration-none activity-row {% if not forloop.last %}border-bottom{% endif %}">
+      <a href="{% url 'activity_detail' activity.deck.id %}" class="d-flex align-items-center justify-content-between p-4 text-decoration-none activity-row {% if not forloop.last %}border-bottom{% endif %}">
         
         <div class="d-flex align-items-start" style="width: 40%;">
           <i class="bx bx-book-bookmark fs-3 text-dark me-3 mt-1"></i>

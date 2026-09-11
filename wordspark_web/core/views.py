@@ -3,6 +3,7 @@ from datetime import timedelta
 import json
 import random
 import re
+import time
 from django.shortcuts import render, get_object_or_404
 from .models import StudySession, Quiz
 from django.db import models
@@ -953,6 +954,7 @@ def flashcard_view(request, deck_id, only_unknown=False):
 
     cards_data = [{'id': card.id, 'front': card.front, 'back': card.back} for card in cards_query]
     context = {'deck': deck, 'cards_json': json.dumps(cards_data), 'user_settings': user_settings}
+    request.session['learning_start_time'] = time.time()
     return render(request, 'flashcard.html', context)
 
 
@@ -1282,6 +1284,7 @@ def save_progress_view(request, card_id):
         data = json.loads(request.body)
         is_known = data.get('is_known', False)
         card = Card.objects.filter(id=card_id).first()
+        
         if card:
             progress, created = UserCardProgress.objects.get_or_create(user=request.user, card=card)
             progress.repetition_count += 1
@@ -1291,17 +1294,27 @@ def save_progress_view(request, card_id):
             else:
                 progress.repetition_level = 0
             progress.save()
-            
+            start_time = request.session.get('learning_start_time')
+            duration_minutes = 0
+            duration_seconds = 0
+            if start_time:
+                duration_seconds = time.time() - start_time
+                duration_seconds = max(1, int(duration_seconds))
+                duration_minutes = max(1, int(duration_seconds // 60))
             StudySession.objects.create(
                 user=request.user,
                 deck=card.deck,
-                duration_minutes=1,
+                duration_minutes=duration_minutes,
+                duration_seconds=duration_seconds,
                 success_rate=100.0 if is_known else 0.0,
                 cards_learned=1 if is_known else 0
             )
+            request.session.pop('learning_start_time', time.time())
 
             return JsonResponse({'status': 'success', 'level': progress.repetition_level})
     return JsonResponse({'status': 'error'}, status=400)
+
+
 
 @login_required
 def progress_view(request):
@@ -1318,21 +1331,31 @@ def progress_view(request):
     start_of_week = today_date - timedelta(days=today_date.weekday())
 
     weekly_minutes = [0, 0, 0, 0, 0, 0, 0]
+    weekly_seconds = [0, 0, 0, 0, 0, 0, 0]
     total_minutes = 0
+    total_seconds = 0
 
+    sessions_seconds=[0] * sessions.count()
+    i=0
     for session in sessions:
         session_local = session.created_at.astimezone(istanbul_tz).date()
-        duration = session.duration_minutes or 1
-        
+        duration = session.duration_minutes if session.duration_minutes is not None else 0
+        duration_seconds = session.duration_seconds if session.duration_seconds is not None else 0
+
         if duration > 5:
-            duration = 1
+            duration = 5
             
         total_minutes += duration
-        
+        total_seconds += duration_seconds
+
         delta_days = (session_local - start_of_week).days
         if 0 <= delta_days < 7:
             weekly_minutes[delta_days] += duration
+            weekly_seconds[delta_days] += duration_seconds
 
+        sessions_seconds[i] = duration_seconds
+        i+=1
+            
     total_hours = total_minutes // 60
     remaining_minutes = total_minutes % 60
 
@@ -1377,17 +1400,11 @@ def progress_view(request):
             
             is_completed = (total_cards > 0 and learned_cards_total >= total_cards)
 
-            deck_scores = deck_progress[session.deck.title]
-            chart_data_json = json.dumps(deck_scores)
-            chart_labels_json = json.dumps([f"{i+1}. Çal." for i in range(len(deck_scores))])
-
             recent_activities.append({
                 'deck': session.deck,
                 'cards_learned': session.cards_learned,
                 'created_at': session.created_at,
-                'is_completed': is_completed,
-                'chart_data': chart_data_json,    
-                'chart_labels': chart_labels_json, 
+                'is_completed': is_completed, 
                 'id': session.deck.id             
             })
             seen_decks.add(session.deck_id)
@@ -1400,7 +1417,8 @@ def progress_view(request):
         'avg_success': round(avg_success),
         'total_hours': total_hours,
         'remaining_minutes': remaining_minutes,
-        'weekly_minutes': weekly_minutes, 
+        'weekly_minutes': weekly_minutes,
+        'weekly_seconds': weekly_seconds,
         'recent_activities': recent_activities,
     }
     
