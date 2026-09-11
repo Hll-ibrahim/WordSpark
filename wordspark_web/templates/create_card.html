@@ -130,22 +130,7 @@
 
     </div>
 </div>
-          <div class="dropdown">
-            <button class="btn p-0 text-dark border-0 bg-transparent shadow-none" type="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-              <i class="bx bx-dots-vertical-rounded fs-4"></i>
-            </button>
-            <div class="dropdown-menu dropdown-menu-end">
-              <a class="dropdown-item" href="javascript:void(0);" onclick="editCard({{ card.id }})">
-                <i class="bx bx-edit-alt me-1"></i> Düzenle
-              </a>
-              <a class="dropdown-item text-danger" href="javascript:void(0);" onclick="openDeleteCardModal({{ card.id }})">
-                <i class="bx bx-trash me-1"></i> Sil
-              </a>
-            </div>
-          </div>
-        </div>
-      </div>
-      {% empty %}
+        {% empty %}  
       <p class="text-muted">Henüz bu deste için kart eklenmemiş.</p>
 
       {% endfor %}

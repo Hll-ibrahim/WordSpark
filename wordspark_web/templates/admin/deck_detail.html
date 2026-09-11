@@ -134,7 +134,7 @@
 
                 {% for card in cards %}
 
-                <tr>
+                <tr id="card-row-{{ card.id }}">
 
                     <td>
                         {{ forloop.counter }}
@@ -161,12 +161,13 @@
                             <span class="badge bg-label-primary">
                                 {{ card.tag }}
                             </span>
-                         {% else %}
+                        {% else %}
                             <span class="text-muted">—</span>
                         {% endif %}
                     </td>
 
-                    <td>
+                    <td class="text-nowrap">
+
                         <a
                             href="{% url 'admin_card_edit' card.pk %}"
                             class="btn btn-sm btn-outline-primary"
@@ -175,22 +176,15 @@
                             <i class="bx bx-edit"></i>
                         </a>
 
-                        <form
-                            method="post"
-                            action="{% url 'admin_card_delete' card.pk %}"
-                            class="d-inline"
-                            onsubmit="return confirm('{{ card.front }} kartını silmek istediğinize emin misiniz?');"
+                        <button
+                            type="button"
+                            class="btn btn-sm btn-outline-danger"
+                            title="Kartı Sil"
+                            onclick="openAdminCardDeleteModal({{ card.id }}, '{{ card.front|escapejs }}')"
                         >
-                            {% csrf_token %}
-
-                            <button
-                                type="submit"
-                                class="btn btn-sm btn-outline-danger"
-                                title="Kartı Sil"
-                            >
                             <i class="bx bx-trash"></i>
-                            </button>
-                        </form>
+                        </button>
+
                     </td>
 
                 </tr>
@@ -212,16 +206,26 @@
     </div>
 
 </div>
+
 {% if edit_card %}
-<div class="modal fade" id="editCardModal" tabindex="-1" aria-hidden="true">
+
+<div
+    class="modal fade"
+    id="editCardModal"
+    tabindex="-1"
+    aria-hidden="true"
+>
 
     <div class="modal-dialog modal-lg modal-dialog-centered">
 
         <div class="modal-content">
 
             <div class="modal-header">
+
                 <div>
-                    <h5 class="modal-title mb-1">Kartı Düzenle</h5>
+                    <h5 class="modal-title mb-1">
+                        Kartı Düzenle
+                    </h5>
 
                     <small class="text-muted">
                         {{ edit_card.front }} kartının bilgilerini düzenle
@@ -232,6 +236,7 @@
                     href="{% url 'admin_deck_detail' edit_card.deck_id %}"
                     class="btn-close"
                 ></a>
+
             </div>
 
             <form
@@ -246,6 +251,7 @@
                     <div class="row g-3">
 
                         <div class="col-md-6">
+
                             <label class="form-label">
                                 Ön Yüz
                             </label>
@@ -258,9 +264,11 @@
                                 maxlength="300"
                                 required
                             >
+
                         </div>
 
                         <div class="col-md-6">
+
                             <label class="form-label">
                                 Arka Yüz
                             </label>
@@ -273,9 +281,11 @@
                                 maxlength="300"
                                 required
                             >
+
                         </div>
 
                         <div class="col-12">
+
                             <label class="form-label">
                                 Örnek Cümle
                             </label>
@@ -285,9 +295,11 @@
                                 class="form-control"
                                 rows="3"
                             >{{ edit_card.example_sentence }}</textarea>
+
                         </div>
 
                         <div class="col-12">
+
                             <label class="form-label">
                                 Etiket
                             </label>
@@ -299,10 +311,9 @@
                                 value="{{ edit_card.tag }}"
                                 maxlength="100"
                             >
+
                         </div>
-
                     </div>
-
                 </div>
 
                 <div class="modal-footer">
@@ -332,16 +343,228 @@
 
 </div>
 
+{% endif %}
+
+<div
+    class="modal fade"
+    id="adminDeleteCardModal"
+    tabindex="-1"
+    aria-hidden="true"
+>
+
+    <div class="modal-dialog modal-dialog-centered">
+
+        <div
+            class="modal-content border-0 shadow-lg"
+            style="border-radius: 20px; background-color: #ffffff;"
+        >
+
+            <button
+                type="button"
+                class="btn-close position-absolute top-0 end-0 mt-3 me-3"
+                data-bs-dismiss="modal"
+                aria-label="Close"
+                style="z-index: 10;"
+            ></button>
+
+            <div class="modal-body p-4">
+
+                <h4 class="fw-bold mb-3">
+                    Kartı Sil
+                </h4>
+
+                <p
+                    class="mb-4"
+                    style="color: #697a8d; font-size: 1rem;"
+                >
+                    <span id="adminDeleteCardName"></span>
+                    kartını silmek istediğinize emin misiniz?
+                </p>
+
+                <input
+                    type="hidden"
+                    id="adminDeleteCardId"
+                >
+
+                <div class="d-flex justify-content-end gap-3 mt-2">
+
+                    <button
+                        type="button"
+                        class="btn bg-white border px-4 py-2"
+                        data-bs-dismiss="modal"
+                    >
+                        İptal
+                    </button>
+
+                    <button
+                        type="button"
+                        class="btn btn-danger px-4 py-2"
+                        id="adminConfirmCardDeleteBtn"
+                    >
+                        Evet, Sil
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+
 <script>
+
+    {% if edit_card %}
+
     document.addEventListener('DOMContentLoaded', function () {
-        const modalElement = document.getElementById('editCardModal');
+
+        const modalElement =
+            document.getElementById('editCardModal');
 
         if (modalElement) {
-            const editModal = new bootstrap.Modal(modalElement);
+
+            const editModal =
+                new bootstrap.Modal(modalElement);
+
             editModal.show();
+
         }
+
     });
+
+    {% endif %}
+
+
+    function openAdminCardDeleteModal(cardId, cardFront) {
+
+        document.getElementById(
+            'adminDeleteCardId'
+        ).value = cardId;
+
+        document.getElementById(
+            'adminDeleteCardName'
+        ).textContent = `"${cardFront}"`;
+
+        const deleteModal =
+            new bootstrap.Modal(
+                document.getElementById(
+                    'adminDeleteCardModal'
+                )
+            );
+
+        deleteModal.show();
+    }
+
+
+    document
+        .getElementById('adminConfirmCardDeleteBtn')
+        .addEventListener('click', async function () {
+
+            const cardId =
+                document.getElementById(
+                    'adminDeleteCardId'
+                ).value;
+
+            try {
+
+                const response =
+                    await fetch(
+                        `/admin-panel/cards/${cardId}/delete/`,
+                        {
+                            method: 'POST',
+                            headers: {
+                                'X-CSRFToken':
+                                    getCookie('csrftoken')
+                            }
+                        }
+                    );
+
+                if (!response.ok) {
+                    throw new Error(
+                        'Silme işlemi başarısız.'
+                    );
+                }
+
+                const modalElement =
+                    document.getElementById(
+                        'adminDeleteCardModal'
+                    );
+
+                const modalInstance =
+                    bootstrap.Modal.getInstance(
+                        modalElement
+                    );
+
+                modalInstance.hide();
+
+                const cardRow =
+                    document.getElementById(
+                        `card-row-${cardId}`
+                    );
+
+                if (cardRow) {
+                    cardRow.remove();
+                }
+
+            } catch (error) {
+
+                console.error(
+                    'Admin kart silme hatası:',
+                    error
+                );
+
+                alert(
+                    'Kart silinirken bir hata oluştu.'
+                );
+            }
+        });
+
+    function getCookie(name) {
+
+        let cookieValue = null;
+
+        if (
+            document.cookie &&
+            document.cookie !== ''
+        ) {
+
+            const cookies =
+                document.cookie.split(';');
+
+            for (
+                let i = 0;
+                i < cookies.length;
+                i++
+            ) {
+
+                const cookie =
+                    cookies[i].trim();
+
+                if (
+                    cookie.substring(
+                        0,
+                        name.length + 1
+                    ) === (name + '=')
+                ) {
+
+                    cookieValue =
+                        decodeURIComponent(
+                            cookie.substring(
+                                name.length + 1
+                            )
+                        );
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
 </script>
-{% endif %}
 
 {% endblock %}

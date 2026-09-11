@@ -209,6 +209,7 @@ def admin_deck_edit_view(request, pk):
         description = request.POST.get('description', '').strip()
         difficulty_level = request.POST.get('difficulty_level', '')
         visibility = request.POST.get('visibility', '')
+        is_active = request.POST.get('is_active') == 'on'
         category_id = request.POST.get('category')
 
         valid_difficulties = dict(Deck.DIFFICULTY_CHOICES)
@@ -230,6 +231,7 @@ def admin_deck_edit_view(request, pk):
             deck.category = category
             deck.difficulty_level = difficulty_level
             deck.visibility = visibility
+            deck.is_active = is_active
             deck.save()
 
             messages.success(
@@ -797,7 +799,14 @@ def dashboard_view(request):
                 last_deck_progress = int((deck.learned_cards / deck.total_cards) * 100)
                 break
 
-    popular_decks = Deck.objects.select_related('creator').annotate(card_count=Count('cards')).filter(card_count__gt=0).order_by('-card_count')[:3]
+    popular_decks = (
+        Deck.objects
+            .select_related('creator')
+            .filter(is_active=True)
+            .annotate(card_count=Count('cards'))
+            .filter(card_count__gt=0)
+            .order_by('-card_count')[:3]
+    )
 
     recent_activities_qs = LearningActivity.objects.filter(user=user).select_related('deck').order_by('-activity_at')[:4]
     recent_activities = []
@@ -859,7 +868,8 @@ def learn_view(request):
     decks = (
         Deck.objects
         .filter(
-            Q(visibility='public') | Q(creator=request.user)
+            Q(visibility='public') | Q(creator=request.user),
+            is_active=True
         )
         .select_related('category', 'creator')
         .annotate(
@@ -882,6 +892,10 @@ def deck_detail_view(request, pk=None):
     deck = Deck.objects.filter(pk=pk).first() if pk else Deck.objects.first()
 
     if not deck:
+        return redirect('learn')
+    
+    if not deck.is_active:
+        messages.error(request, 'Bu deste şu anda kullanıma kapalı.')
         return redirect('learn')
 
     is_owner = deck.creator == request.user
@@ -999,7 +1013,9 @@ def quiz_summary_view(request):
 def my_decks_view(request):
     decks = (
         Deck.objects
-        .filter(creator=request.user)
+        .filter(
+            creator=request.user,
+            is_active=True)
         .select_related('category')
         .annotate(
             is_favorited=Exists(
@@ -1594,7 +1610,10 @@ class DashboardView(APIView):
 
         continue_deck = None
         if recent_deck_ids:
-            candidate_decks = Deck.objects.filter(id__in=recent_deck_ids).annotate(
+            candidate_decks = Deck.objects.filter(
+                id__in=recent_deck_ids,
+                is_active=True
+            ).annotate(
                 total_cards=Count('cards', distinct=True),
                 learned_cards=Count(
                     'cards',
