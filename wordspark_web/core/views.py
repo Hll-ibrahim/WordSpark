@@ -5,7 +5,7 @@ import random
 import re
 import time
 from django.shortcuts import render, get_object_or_404
-from .models import StudySession, Quiz
+from .models import StudySession, Quiz,Deck
 from django.db import models
 from django.db.models import Sum, Avg, Count
 from django.db.models import Count, Exists, OuterRef, Q, F, Sum, Avg
@@ -1253,11 +1253,18 @@ class QuizViewSet(viewsets.ModelViewSet):
                 'success_rate': round(success_rate, 2),
             }
         )
+        
+        duration_seconds = max(
+            0,
+            int((completion_time - quiz.created_at).total_seconds())
+        )
 
+        duration_minutes = duration_seconds // 60
         StudySession.objects.create(
             user=request.user,
             deck=quiz.deck,
-            duration_minutes=total_questions * 1,
+            duration_minutes=duration_minutes,
+            duration_seconds=duration_seconds,
             success_rate=success_rate,
             cards_learned=correct_count
         )
@@ -1300,7 +1307,7 @@ def save_progress_view(request, card_id):
             if start_time:
                 duration_seconds = time.time() - start_time
                 duration_seconds = max(1, int(duration_seconds))
-                duration_minutes = max(1, int(duration_seconds // 60))
+                duration_minutes = int(duration_seconds // 60)
             StudySession.objects.create(
                 user=request.user,
                 deck=card.deck,
@@ -1358,6 +1365,7 @@ def progress_view(request):
             
     total_hours = total_minutes // 60
     remaining_minutes = total_minutes % 60
+    remaining_seconds = total_seconds % 60
 
     ordered_sessions = sessions.select_related('deck').order_by('created_at')
     
@@ -1417,6 +1425,7 @@ def progress_view(request):
         'avg_success': round(avg_success),
         'total_hours': total_hours,
         'remaining_minutes': remaining_minutes,
+        'remaining_seconds': remaining_seconds,
         'weekly_minutes': weekly_minutes,
         'weekly_seconds': weekly_seconds,
         'recent_activities': recent_activities,
@@ -1708,9 +1717,29 @@ class DashboardView(APIView):
 
 @login_required
 def activity_detail_view(request, activity_id):
-    session = get_object_or_404(StudySession, id=activity_id, user=request.user)
-    quizzes = Quiz.objects.filter(user=request.user, deck=session.deck).order_by('-created_at')
-    
+    deck = get_object_or_404(Deck, id=activity_id)
+
+    sessions = StudySession.objects.filter(
+        user=request.user,
+        deck=deck
+    ).order_by('-created_at')
+
+    total_cards_learned = sum(session.cards_learned for session in sessions)
+
+    total_duration_seconds = sum(
+        session.duration_seconds for session in sessions
+    )
+
+    total_duration_minutes = total_duration_seconds // 60
+
+    if total_duration_seconds > 0 and total_duration_minutes == 0:
+        total_duration_minutes = 1
+
+    quizzes = Quiz.objects.filter(
+        user=request.user,
+        deck=deck
+    ).order_by('-created_at')
+
     quiz_history = []
     total_success_sum = 0
     quiz_count = quizzes.count()
@@ -1718,24 +1747,32 @@ def activity_detail_view(request, activity_id):
     for q in quizzes:
         correct_count = q.answers.filter(is_correct=True).count()
         wrong_count = q.answers.filter(is_correct=False).count()
-        
+
         q_total = q.total_questions if q.total_questions > 0 else (correct_count + wrong_count)
         q_success = (correct_count / q_total * 100) if q_total > 0 else 0
         total_success_sum += q_success
-        
+
         quiz_history.append({
             'quiz': q,
             'correct': correct_count,
             'wrong': wrong_count,
             'total': q_total
         })
-        
-    avg_success = round(total_success_sum / quiz_count, 1) if quiz_count > 0 else 0
+
+    avg_success = round(
+        total_success_sum / quiz_count, 1
+    ) if quiz_count > 0 else 0
+
+    session_summary = {
+        'deck': deck,
+        'cards_learned': total_cards_learned,
+        'duration_minutes': total_duration_minutes,
+    }
 
     context = {
-        'session': session,
+        'session': session_summary,
         'avg_success': avg_success,
         'quiz_history': quiz_history,
     }
-    
+
     return render(request, 'activity_detail.html', context)
