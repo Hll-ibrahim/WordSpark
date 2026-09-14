@@ -1322,7 +1322,6 @@ def save_progress_view(request, card_id):
     return JsonResponse({'status': 'error'}, status=400)
 
 
-
 @login_required
 def progress_view(request):
     user = request.user
@@ -1407,13 +1406,18 @@ def progress_view(request):
             ).count()
             
             is_completed = (total_cards > 0 and learned_cards_total >= total_cards)
+            
+            rates = deck_progress.get(session.deck.title, [])
+            labels = [f"{i+1}. Çalışma" for i in range(len(rates))]
 
             recent_activities.append({
                 'deck': session.deck,
                 'cards_learned': session.cards_learned,
                 'created_at': session.created_at,
                 'is_completed': is_completed, 
-                'id': session.deck.id             
+                'id': session.deck.id,
+                'chart_data': rates,     
+                'chart_labels': labels   
             })
             seen_decks.add(session.deck_id)
         
@@ -1714,7 +1718,6 @@ class DashboardView(APIView):
             'popular_decks': popular_decks,
             'recent_activities': recent_activities,
         })
-
 @login_required
 def activity_detail_view(request, activity_id):
     deck = get_object_or_404(Deck, id=activity_id)
@@ -1725,9 +1728,9 @@ def activity_detail_view(request, activity_id):
     ).order_by('-created_at')
 
     total_cards_learned = sum(session.cards_learned for session in sessions)
-
+    
     total_duration_seconds = sum(
-        session.duration_seconds for session in sessions
+        session.duration_seconds if session.duration_seconds else 0 for session in sessions
     )
 
     total_duration_minutes = total_duration_seconds // 60
