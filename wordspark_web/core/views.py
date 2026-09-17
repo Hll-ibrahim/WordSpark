@@ -38,7 +38,7 @@ from .models import (
     QuizQuestion, QuizAnswer, LearningActivity, StudySession
 )
 
-from users.models import ROLE_CHOICES, LANGUAGE_CHOICES, UserSettings
+from users.models import ROLE_CHOICES, LANGUAGE_CHOICES, UserSettings 
 
 from .serializers import (
     CategorySerializer, DeckListSerializer, DeckDetailSerializer,

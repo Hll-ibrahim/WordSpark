@@ -8,7 +8,7 @@
     <p class="text-muted fs-6">WordSpark uygulama ayarlarınızı yönetin.</p>
   </div>
 
-  <form method="POST" action="{% url 'settings' %}">
+  <form method="POST" action="{% url 'users:settings' %}">
     {% csrf_token %}
     
     <div class="card shadow-none border mb-4" style="border-radius: 16px;">

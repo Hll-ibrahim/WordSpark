@@ -130,7 +130,7 @@
               </li>
 
               <li class="menu-item {% if request.resolver_match.url_name == 'settings' %}active{% endif %}">
-                <a href="{% url 'settings' %}" class="menu-link">
+                <a href="{% url 'users:settings' %}" class="menu-link">
                   <i class="menu-icon tf-icons bx bx-cog"></i>
                   <div>Ayarlar</div>
                 </a>
@@ -155,7 +155,7 @@
                   </span>
                 </li>
                 <li class="nav-item">
-                  <form method="post" action="{% url 'logout' %}" onsubmit="return confirm('Çıkış yapmak istediğinizden emin misiniz?');">
+                  <form method="post" action="{% url 'users:logout' %}" onsubmit="return confirm('Çıkış yapmak istediğinizden emin misiniz?');">
                     {% csrf_token %}
                     <button type="submit" class="btn btn-outline-danger">Çıkış Yap</button>
                   </form>
