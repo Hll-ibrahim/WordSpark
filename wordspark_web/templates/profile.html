@@ -81,7 +81,7 @@
               <form
                 id="editProfileForm"
                 method="post"
-                action="{% url 'profile' %}"
+                action="{% url 'card:profile' %}"
                 enctype="multipart/form-data"
               >
 
@@ -338,7 +338,7 @@
       message.classList.add('text-success');
 
       const response = await fetch(
-        "{% url 'update_profile' %}",
+        "{% url 'card:update_profile' %}",
         {
           method: 'PATCH',
 
@@ -399,7 +399,7 @@ async function saveProfile() {
   try {
 
     const profileResponse = await fetch(
-      "{% url 'update_profile' %}",
+      "{% url 'card:update_profile' %}",
       {
         method: 'PATCH',
 
@@ -443,7 +443,7 @@ async function saveProfile() {
       );
 
       const imageResponse = await fetch(
-        "{% url 'profile' %}",
+        "{% url 'card:profile' %}",
         {
           method: 'POST',
 

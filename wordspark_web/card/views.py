@@ -540,7 +540,7 @@ def create_card_view(request, deck_id=None):
                 tag=tag
             )
             messages.success(request, 'Kart başarıyla eklendi!')
-            return redirect('create_card_with_id', deck_id=deck.id) if deck_id else redirect('create_card')
+            return redirect('card:create_card_with_id', deck_id=deck.id) if deck_id else redirect('create_card')
             
     cards = (
     deck.cards

@@ -12,10 +12,10 @@ from django.contrib.auth.decorators import login_required
 from rest_framework import viewsets
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.mixins import CreateModelMixin, DestroyModelMixin, ListModelMixin
-from .models import (
-    FavoriteDeck, FavoriteCard, Card, UserCardProgress, 
-    StudySession, Deck
+from card.models import (
+     Card, Deck,Quiz,Category,QuizQuestion
 )
+from activity.models import StudySession,UserCardProgress,FavoriteDeck, FavoriteCard
 from .serializers import (
     FavoriteDeckSerializer, FavoriteDeckListSerializer, 
     FavoriteCardSerializer, FavoriteCardListSerializer

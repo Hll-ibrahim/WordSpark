@@ -80,7 +80,7 @@
       
       {% for activity in recent_activities %}
       
-      <a href="{% url 'activity_detail' activity.deck.id %}" class="d-flex align-items-center justify-content-between p-4 text-decoration-none activity-row {% if not forloop.last %}border-bottom{% endif %}">
+      <a href="{% url 'activity:activity_detail' activity.deck.id %}" class="d-flex align-items-center justify-content-between p-4 text-decoration-none activity-row {% if not forloop.last %}border-bottom{% endif %}">
         
         <div class="d-flex align-items-start" style="width: 40%;">
           <i class="bx bx-book-bookmark fs-3 text-dark me-3 mt-1"></i>

@@ -65,8 +65,8 @@
   </div>
 
   <div class="d-flex flex-wrap gap-3 mb-5">
-    <a href="{% url 'flashcard' deck.id %}" class="btn btn-outline-secondary rounded-pill flex-grow-1 py-2">Öğrenmeye Başla</a>
-   <a href="{% url 'quiz_question' %}?deck_id={{ deck.id }}" class="btn btn-outline-secondary rounded-pill flex-grow-1 py-2">Quiz Başlat</a>
+    <a href="{% url 'card:flashcard' deck.id %}" class="btn btn-outline-secondary rounded-pill flex-grow-1 py-2">Öğrenmeye Başla</a>
+   <a href="{% url 'card:quiz_question' %}?deck_id={{ deck.id }}" class="btn btn-outline-secondary rounded-pill flex-grow-1 py-2">Quiz Başlat</a>
     <button
       type="button"
       id="favoriteDeckButton"
@@ -89,7 +89,7 @@
 </button>
     
     {% if is_owner %}
-    <a href="{% url 'create_card_with_id' deck.id %}" class="btn btn-primary rounded-pill flex-grow-1 py-2 d-flex justify-content-center align-items-center">
+    <a href="{% url 'card:create_card_with_id' deck.id %}" class="btn btn-primary rounded-pill flex-grow-1 py-2 d-flex justify-content-center align-items-center">
       <i class="bx bx-plus fs-5 me-1"></i> Kart Ekle
     </a>
     {% endif %}

@@ -4,7 +4,7 @@
 {% block content %}
 <div class="container-xxl flex-grow-1 container-p-y d-flex flex-column align-items-center mt-4">
   <div class="w-100 mb-4 d-flex justify-content-between align-items-center" style="max-width: 700px;">
-    <a href="{% url 'deck_detail' deck.id %}" class="btn btn-icon btn-outline-secondary rounded-circle">
+    <a href="{% url 'card:deck_detail' deck.id %}" class="btn btn-icon btn-outline-secondary rounded-circle">
       <i class="bx bx-left-arrow-alt fs-4"></i>
     </a>
     <h4 class="fw-bold mb-0 text-dark">{{ deck.title }}</h4>
@@ -220,7 +220,7 @@
           renderCard();
           startAutoTransition();
         } else {
-          window.location.href = "{% url 'deck_summary' deck.id %}";
+          window.location.href = "{% url 'card:deck_summary' deck.id %}";
         }
     }).catch(error => {
         if (currentIndex < cards.length - 1) {
@@ -228,7 +228,7 @@
           renderCard();
           startAutoTransition();
         } else {
-          window.location.href = "{% url 'deck_summary' deck.id %}";
+          window.location.href = "{% url 'card:deck_summary' deck.id %}";
         }
     });
   }

@@ -5,7 +5,7 @@
 <div class="container-xxl flex-grow-1 container-p-y d-flex flex-column align-items-center mt-4" style="max-width: 700px;" id="quiz-app">
   
   <div class="w-100 mb-4 d-flex justify-content-between align-items-center">
-    <a href="{% url 'learn' %}" class="btn btn-icon btn-outline-secondary rounded-circle">
+    <a href="{% url 'card:learn' %}" class="btn btn-icon btn-outline-secondary rounded-circle">
       <i class="bx bx-left-arrow-alt fs-4"></i>
     </a>
     <h4 class="fw-bold mb-0 text-dark" id="quiz-title">Quiz Yükleniyor...</h4>
@@ -183,7 +183,7 @@
       if (response.ok) {
         const resultData = await response.json();
         localStorage.setItem(`quiz_summary_${quizData.id}`, JSON.stringify(resultData));
-        window.location.href = `{% url 'quiz_summary' %}?quiz_id=${quizData.id}`;
+        window.location.href = `{% url 'card:quiz_summary' %}?quiz_id=${quizData.id}`;
       }
     } catch (error) {
       console.error('Quiz tamamlanamadı:', error);

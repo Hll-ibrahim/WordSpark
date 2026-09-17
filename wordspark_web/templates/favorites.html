@@ -118,7 +118,7 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('showAllCardsBtn');
 
     const deckDetailUrlTemplate =
-        "{% url 'deck_detail' 0 %}";
+        "{% url 'card:deck_detail' 0 %}";
 
     let allFavoriteDecks = [];
     let allFavoriteCards = [];
