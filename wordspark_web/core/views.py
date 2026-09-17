@@ -34,9 +34,12 @@ from collections import defaultdict
 from .permissions import IsOwnerOrReadOnly, IsDeckOwner
 from .models import (
     Category, Deck, Card, FavoriteDeck, FavoriteCard,
-    UserCardProgress, EmailVerification, User, Quiz,
-    QuizQuestion, QuizAnswer, LearningActivity, StudySession, UserTargetLanguage, ROLE_CHOICES, LANGUAGE_CHOICES, UserSettings
+    UserCardProgress, User, Quiz,
+    QuizQuestion, QuizAnswer, LearningActivity, StudySession
 )
+
+from users.models import ROLE_CHOICES, LANGUAGE_CHOICES, UserSettings
+
 from .serializers import (
     CategorySerializer, DeckListSerializer, DeckDetailSerializer,
     CardSerializer, CardSummarySerializer, FavoriteDeckSerializer,

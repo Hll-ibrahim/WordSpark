@@ -21,6 +21,7 @@ INSTALLED_APPS = [
     'core',
     'rest_framework',
     'django_filters',
+    'users',
 ]
 
 MIDDLEWARE = [
@@ -88,7 +89,7 @@ STATICFILES_DIRS = [
     BASE_DIR / 'static',
 ]
 
-AUTH_USER_MODEL = 'core.User'
+AUTH_USER_MODEL = 'users.User'
 
 LOGIN_REDIRECT_URL = '/'
 LOGIN_URL = 'login'

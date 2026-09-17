@@ -56,7 +56,7 @@
                 <div class="mb-3 form-password-toggle">
                   <div class="d-flex justify-content-between">
                     <label class="form-label" for="password">Şifre</label>
-                    <a href="{% url 'password_reset' %}">
+                    <a href="{% url 'users:password_reset' %}">
                       <small>Şifremi Unuttum</small>
                     </a>
                   </div>
@@ -72,7 +72,7 @@
 
               <p class="text-center">
                 <span>Hesabın yok mu?</span>
-                <a href="{% url 'register' %}"><span>Hemen Kayıt Ol</span></a>
+                <a href="{% url 'users:register' %}"><span>Hemen Kayıt Ol</span></a>
               </p>
             </div>
           </div>
