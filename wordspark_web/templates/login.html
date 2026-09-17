@@ -42,6 +42,8 @@
                   </div>
               {% endif %}
 
+
+
               <form
                 id="formAuthentication"
                 class="mb-3"
@@ -80,4 +82,12 @@
       </div>
     </div>
   </body>
+  <script >
+    const formErrors = `{{ form.errors|safe }}`;
+    if (formErrors) {
+        const errorMessages = Object.values(formErrors).flat();
+        alert(errorMessages.join('\n'));
+        console.log('Form Errors:', errorMessages);
+    }           
+</script>
 </html>

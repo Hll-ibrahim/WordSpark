@@ -81,7 +81,7 @@ class RegisterView(CreateView):
             fail_silently=False,
         )
         messages.success(self.request, 'A verification code has been sent to your email.')
-        return redirect('verify_email')
+        return redirect('users:verify_email')
 
 
 class UserLoginView(LoginView):
@@ -124,7 +124,7 @@ class VerifyEmailView(FormView):
         verification.save(update_fields=['verified_at'])
         self.request.session.pop('verification_user_id', None)
         messages.success(self.request, 'Your email has been verified successfully.')
-        return redirect('login')
+        return redirect('users:login')
 
 
 class ResendVerificationCodeView(View):

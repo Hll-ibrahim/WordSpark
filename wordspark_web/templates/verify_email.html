@@ -80,7 +80,7 @@
                     <form
                         id="formAuthentication"
                         class="mb-3"
-                        action="{% url 'verify_email' %}"
+                        action="{% url 'users:verify_email' %}"
                         method="POST">
 
                         {% csrf_token %}
@@ -121,7 +121,7 @@
 
                     <form
                         method="post"
-                        action="{% url 'resend_verification_code' %}">
+                        action="{% url 'users:resend_verification_code' %}">
 
                         {% csrf_token %}
 
@@ -134,7 +134,7 @@
                     </form>
 
                     <p class="text-center mt-3 mb-0">
-                        <a href="{% url 'login' %}">
+                        <a href="{% url 'users:login' %}">
                             Giriş sayfasına dön
                         </a>
                     </p>
