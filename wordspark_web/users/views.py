@@ -45,7 +45,7 @@ class RegisterView(CreateView):
 
     def dispatch(self, request, *args, **kwargs):
         if request.user.is_authenticated:
-            return redirect('login')
+            return redirect('users:login')
         return super().dispatch(request, *args, **kwargs)
 
     def form_valid(self, form):

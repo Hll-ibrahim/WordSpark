@@ -1,6 +1,8 @@
 from rest_framework import serializers
 
-from .models import Category, Deck, Card, FavoriteDeck,FavoriteCard,QuizQuestion,Quiz
+from .models import Category, Deck, Card, QuizQuestion, Quiz
+
+from activity.models import FavoriteDeck, FavoriteCard
 
 
 class CategorySerializer(serializers.ModelSerializer):

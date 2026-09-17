@@ -5,7 +5,7 @@ import random
 import re
 import time
 from django.shortcuts import render, get_object_or_404
-from .models import StudySession, Quiz,Deck
+from activity.models import StudySession,Deck
 from django.db import models
 from django.db.models import Sum, Avg, Count
 from django.db.models import Count, Exists, OuterRef, Q, F, Sum, Avg
@@ -32,18 +32,36 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.mixins import CreateModelMixin, DestroyModelMixin, ListModelMixin
 from collections import defaultdict
 from .permissions import IsOwnerOrReadOnly, IsDeckOwner
+from activity.models import (
+    FavoriteDeck, FavoriteCard,
+    UserCardProgress, UserDeckProgress, 
+    LearningActivity, StudySession
+)
+
 from .models import (
-    Category, Deck, Card, FavoriteDeck, FavoriteCard,
-    UserCardProgress, User, Quiz,
-    QuizQuestion, QuizAnswer, LearningActivity, StudySession
+    Category, Deck, Card, Quiz, QuizQuestion, QuizAnswer
+)
+
+from activity.models import (
+    FavoriteDeck, FavoriteCard, UserCardProgress, LearningActivity, StudySession
 )
 
 from users.models import ROLE_CHOICES, LANGUAGE_CHOICES, UserSettings, UserTargetLanguage
 
 from .serializers import (
-    CategorySerializer, DeckListSerializer, DeckDetailSerializer,
-    CardSerializer, CardSummarySerializer, FavoriteDeckSerializer,
-    QuizSerializer, FavoriteDeckListSerializer, FavoriteCardSerializer, FavoriteCardListSerializer,
+    CategorySerializer, 
+    DeckListSerializer, 
+    DeckDetailSerializer,
+    CardSerializer, 
+    CardSummarySerializer, 
+    QuizSerializer
+)
+
+from activity.serializers import (
+    FavoriteDeckSerializer, 
+    FavoriteDeckListSerializer, 
+    FavoriteCardSerializer, 
+    FavoriteCardListSerializer
 )
 
 def superuser_required(view_func):
