@@ -516,7 +516,7 @@ def create_deck_view(request):
                 difficulty_level=difficulty_level, visibility=visibility, creator=request.user
             )
             messages.success(request, 'Deste başarıyla oluşturuldu!')
-            return redirect('my_decks')
+            return redirect('card:my_decks')
             
     context = {'categories': categories}
     return render(request, 'create_deck.html', context)
@@ -768,7 +768,7 @@ def profile_view(request):
             'Profil bilgileriniz başarıyla güncellendi.'
         )
 
-        return redirect('profile')
+        return redirect('card:profile')
 
     target_language = (
         UserTargetLanguage.objects
