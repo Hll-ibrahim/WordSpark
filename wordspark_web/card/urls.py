@@ -16,10 +16,12 @@ from .views import (
     create_card_view,
     profile_view,
     update_profile_api,
+    dashboard_view,
 )
 app_name = 'card'
 
 urlpatterns = [
+    path('', dashboard_view, name='home'),
     path('my-decks/', my_decks_view, name='my_decks'),
     path('deck/create/', create_deck_view, name='create_deck'),
     path('learn/', learn_view, name='learn'),
@@ -34,5 +36,10 @@ urlpatterns = [
     path('api/profile/update/', update_profile_api, name='update_profile'),
         
 ]
+if settings.DEBUG:
+    urlpatterns += static(
+        settings.MEDIA_URL,
+        document_root=settings.MEDIA_ROOT
+    )
 
    
