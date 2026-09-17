@@ -92,9 +92,28 @@ class UserLoginView(LoginView):
     def get_success_url(self):
         if self.request.user.is_superuser:
             return reverse_lazy('admin_dashboard')
-
         return super().get_success_url()
 
+    # HATA AYIKLAMA İÇİN GEÇİCİ OLARAK EKLENEN METOT
+    def form_invalid(self, form):
+        username_input = form.data.get('username')
+        print(f"\n--- GİRİŞ DENEMESİ ---")
+        print(f"Girilen Kullanıcı Adı/Değer: {username_input}")
+        
+        # Veritabanında bu kullanıcı var mı?
+        user_exists = User.objects.filter(username=username_input).exists()
+        print(f"Kullanıcı veritabanında mevcut mu?: {user_exists}")
+        
+        if user_exists:
+            user_obj = User.objects.get(username=username_input)
+            print(f"Kullanıcının is_active durumu: {user_obj.is_active}")
+            print(f"Şifre hash'li mi? (pbkdf2 ile mi başlıyor?): {user_obj.password.startswith('pbkdf2_')}")
+        else:
+            print("DİKKAT: Kullanıcı bulunamadı. AUTH_USER_MODEL ayarını veya veritabanı tablosunu kontrol edin.")
+        print(f"----------------------\n")
+        
+        return super().form_invalid(form)
+    
 class VerifyEmailView(FormView):
     form_class = EmailVerificationForm
     template_name = 'verify_email.html'
@@ -125,7 +144,6 @@ class VerifyEmailView(FormView):
         self.request.session.pop('verification_user_id', None)
         messages.success(self.request, 'Your email has been verified successfully.')
         return redirect('users:login')
-
 
 class ResendVerificationCodeView(View):
     def post(self, request, *args, **kwargs):
@@ -173,7 +191,7 @@ class ResendVerificationCodeView(View):
 
 
 class UserLogoutView(LogoutView):
-    next_page = reverse_lazy('login')
+    next_page = reverse_lazy('users:login')
     
 class CustomPasswordChangeView(PasswordChangeView):
     template_name = 'password/password_change.html'
@@ -211,7 +229,7 @@ class CustomPasswordResetView(PasswordResetView):
     email_template_name = 'password/password_reset_email.txt'
     html_email_template_name = 'password/password_reset_email.html'
     subject_template_name = 'password/password_reset_subject.txt'
-    success_url = reverse_lazy('password_reset_done')
+    success_url = reverse_lazy('users:password_reset_done')
 
 
 class CustomPasswordResetConfirmView(PasswordResetConfirmView):

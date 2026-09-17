@@ -272,14 +272,14 @@
         <div class="list-group">
 
           <a
-            href="{% url 'password_change' %}"
+            href="{% url 'users:password_change' %}"
             class="list-group-item list-group-item-action"
         >
             <i class="bx bx-lock-alt me-2"></i>
             Şifre Değiştir
         </a>
 
-        <form method="post" action="{% url 'logout' %}">
+        <form method="post" action="{% url 'users:logout' %}">
             {% csrf_token %}
 
             <button
