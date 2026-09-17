@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import Category, Deck, Card, QuizQuestion, Quiz
+from card.models import Category, Deck, Card, QuizQuestion, Quiz
 
 from activity.models import FavoriteDeck, FavoriteCard
 

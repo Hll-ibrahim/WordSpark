@@ -276,7 +276,7 @@ def settings_view(request):
         
         settings_obj.save()
         messages.success(request, 'Ayarlarınız başarıyla güncellendi.')
-        return redirect('settings')
+        return redirect('users:settings')
 
     context = {'settings': settings_obj}
     return render(request, 'settings.html', context)

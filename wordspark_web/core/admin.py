@@ -1,5 +1,6 @@
 from django.contrib import admin
-from .models import User, Category, Deck, Card
+from card.models import  Category, Deck, Card
+from users.models import User
 
 admin.site.register(User)
 admin.site.register(Category)

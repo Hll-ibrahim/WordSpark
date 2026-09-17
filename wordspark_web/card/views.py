@@ -1,0 +1,1007 @@
+from django.shortcuts import render
+import json
+import time
+import random
+import re
+from datetime import timedelta
+import pytz
+
+from django.shortcuts import render, redirect, get_object_or_404
+from django.http import JsonResponse
+from django.db import models
+from django.db.models import Count, Exists, OuterRef, Q, F, Sum, Avg
+from django.contrib import messages
+from django.utils import timezone
+from django.contrib.auth.decorators import login_required
+from django.views.decorators.csrf import ensure_csrf_cookie
+from rest_framework import viewsets, status
+from rest_framework.decorators import action
+from rest_framework.response import Response
+from rest_framework.permissions import IsAuthenticated, IsAdminUser
+from rest_framework.views import APIView
+from rest_framework.exceptions import PermissionDenied
+
+from users.models import (
+    User,
+    ROLE_CHOICES, 
+    LANGUAGE_CHOICES, 
+    UserSettings, 
+    UserTargetLanguage
+)
+
+from .models import (
+    Category, 
+    Deck, 
+    Card, 
+    Quiz, 
+    QuizQuestion, 
+    QuizAnswer
+)
+from .serializers import (
+    CategorySerializer, 
+    DeckListSerializer, 
+    DeckDetailSerializer,
+    CardSerializer, 
+    CardSummarySerializer, 
+    QuizSerializer
+)
+from .permissions import IsOwnerOrReadOnly, IsDeckOwner
+
+from activity.models import (
+    FavoriteDeck, 
+    FavoriteCard, 
+    UserCardProgress, 
+    LearningActivity, 
+    StudySession
+)
+
+class CategoryViewSet(viewsets.ModelViewSet):
+    queryset = Category.objects.all()
+    serializer_class = CategorySerializer
+
+    def get_permissions(self):
+        if self.action in ['list', 'retrieve']:
+            permission_classes = [IsAuthenticated]
+        else:
+            permission_classes = [IsAdminUser]
+        return [permission() for permission in permission_classes]
+
+
+class DeckViewSet(viewsets.ModelViewSet):
+    permission_classes = [IsAuthenticated, IsOwnerOrReadOnly]
+
+    def get_permissions(self):
+        if self.action == 'favorite':
+            return [IsAuthenticated()]
+        return [permission() for permission in self.permission_classes]
+    
+    def get_serializer_class(self):
+        if self.action == 'retrieve':
+            return DeckDetailSerializer
+        return DeckListSerializer
+
+    filterset_fields = ['category', 'difficulty_level', 'visibility', 'creator']
+    search_fields = ['title', 'description']
+
+    def get_queryset(self):
+        user = self.request.user
+        favorite_subquery = FavoriteDeck.objects.filter(user=user, deck=OuterRef('pk'))
+        return Deck.objects.filter(
+            models.Q(visibility='public') | models.Q(creator=user)
+        ).select_related('category', 'creator').annotate(
+            card_count=Count('cards', distinct=True),
+            is_favorited=Exists(favorite_subquery)
+        )
+
+    def perform_create(self, serializer):
+        serializer.save(creator=self.request.user)
+        
+    @action(detail=True, methods=['post'])
+    def favorite(self, request, pk=None):
+        deck = self.get_object()
+
+        favorite, created = FavoriteDeck.objects.get_or_create(
+            user=request.user,
+            deck=deck
+        )
+
+        if not created:
+            favorite.delete()
+            is_favorited = False
+        else:
+            is_favorited = True
+
+        return Response({
+            'deck_id': deck.id,
+            'is_favorited': is_favorited
+        })      
+
+    @action(detail=True, methods=['get'], url_path='summary')
+    def summary(self, request, pk=None):
+        deck = self.get_object()
+        known_card_ids = UserCardProgress.objects.filter(
+            user=request.user, card__deck=deck, repetition_level__gt=0
+        ).values_list('card_id', flat=True)
+        known_cards = list(deck.cards.filter(id__in=known_card_ids))
+        unknown_cards = list(deck.cards.exclude(id__in=known_card_ids))
+        return Response({
+            'deck_id': deck.id,
+            'deck_title': deck.title,
+            'total_cards': len(known_cards) + len(unknown_cards),
+            'known_count': len(known_cards),
+            'unknown_count': len(unknown_cards),
+            'known_cards': CardSummarySerializer(known_cards, many=True).data,
+            'unknown_cards': CardSummarySerializer(unknown_cards, many=True).data,
+        })
+        
+        
+class CardViewSet(viewsets.ModelViewSet):
+    serializer_class = CardSerializer
+    filterset_fields = ['deck']
+
+    def get_permissions(self):
+        if self.action in ['review', 'favorite']:
+            permission_classes = [IsAuthenticated]
+        else:
+            permission_classes = [IsAuthenticated, IsDeckOwner]
+        return [permission() for permission in permission_classes]
+
+    def get_queryset(self):
+        user = self.request.user
+        favorite_subquery = FavoriteCard.objects.filter(user=user, card=OuterRef('pk'))
+        return Card.objects.filter(
+            models.Q(deck__visibility='public') | models.Q(deck__creator=user)
+        ).select_related('deck').annotate(is_favorited=Exists(favorite_subquery))
+
+    def perform_create(self, serializer):
+        deck = serializer.validated_data.get('deck')
+        if deck is None or deck.creator_id != self.request.user.id:
+            raise PermissionDenied('You can only add cards to your own decks.')
+        serializer.save()
+    
+    @action(detail=True, methods=['post'], url_path='review')
+    def review(self, request, pk=None):
+        card = self.get_object()
+        is_known = request.data.get('is_known')
+
+        if not isinstance(is_known, bool):
+            return Response({'detail': 'is_known must be a boolean.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        progress, created = UserCardProgress.objects.get_or_create(user=request.user, card=card)
+        now = timezone.now()
+        progress.repetition_count += 1
+        progress.last_studied_at = now
+
+        if is_known:
+            progress.repetition_level = min(progress.repetition_level + 1, 4)
+            intervals = {1: 1, 2: 3, 3: 7, 4: 30}
+            days = intervals[progress.repetition_level]
+            progress.next_review_at = now + timedelta(days=days)
+        else:
+            progress.repetition_level = 0
+            progress.next_review_at = now
+
+        progress.save()
+
+        return Response({
+            'card_id': card.id,
+            'is_known': is_known,
+            'repetition_level': progress.repetition_level,
+            'repetition_count': progress.repetition_count,
+            'next_review_at': progress.next_review_at,
+            'last_studied_at': progress.last_studied_at,
+        }, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post'], url_path='favorite')
+    def favorite(self, request, pk=None):
+        card = self.get_object()
+        favorite = FavoriteCard.objects.filter(user=request.user, card=card)
+        if favorite.exists():
+            favorite.delete()
+            is_favorited = False
+        else:
+            FavoriteCard.objects.create(user=request.user, card=card)
+            is_favorited = True
+
+        return Response({'card_id': card.id, 'is_favorited': is_favorited}, status=status.HTTP_200_OK)
+    
+
+@login_required
+def dashboard_view(request):
+    user = request.user
+    
+    learned_cards_count = UserCardProgress.objects.filter(user=user, repetition_level__gt=0).values('card_id').distinct().count()
+    
+    completed_decks_count = Deck.objects.filter(cards__isnull=False).annotate(
+        total_cards=Count('cards', distinct=True),
+        learned_cards=Count(
+            'cards',
+            filter=Q(cards__user_progress__user=user, cards__user_progress__repetition_level__gt=0),
+            distinct=True
+        )
+    ).filter(learned_cards=F('total_cards')).count()
+    
+    completed_quizzes = Quiz.objects.filter(user=user, completed_at__isnull=False).annotate(
+        correct_count=Count('answers', filter=Q(answers__is_correct=True), distinct=True)
+    )
+
+    quiz_scores = []
+    for quiz in completed_quizzes:
+        if quiz.total_questions > 0:
+            score = (quiz.correct_count / quiz.total_questions) * 100
+            quiz_scores.append(score)
+
+    avg_quiz_success = sum(quiz_scores) / len(quiz_scores) if quiz_scores else 0
+    avg_quiz_success = round(avg_quiz_success, 1)
+   
+    recent_activity_queryset = LearningActivity.objects.filter(user=user, deck__isnull=False).order_by('-activity_at')
+    recent_activity_list = list(recent_activity_queryset[:20])
+
+    recent_deck_ids = []
+    for activity in recent_activity_list:
+        if activity.deck_id not in recent_deck_ids:
+            recent_deck_ids.append(activity.deck_id)
+
+    last_studied_deck = None
+    last_deck_progress = 0
+    if recent_deck_ids:
+        candidate_decks = Deck.objects.filter(id__in=recent_deck_ids).annotate(
+            total_cards=Count('cards', distinct=True),
+            learned_cards=Count(
+                'cards',
+                filter=Q(cards__user_progress__user=user, cards__user_progress__repetition_level__gt=0),
+                distinct=True
+            )
+        )
+
+        candidate_map = {deck.id: deck for deck in candidate_decks}
+
+        for deck_id in recent_deck_ids:
+            deck = candidate_map.get(deck_id)
+            if deck and deck.total_cards > 0 and deck.learned_cards < deck.total_cards:
+                last_studied_deck = deck
+                last_deck_progress = int((deck.learned_cards / deck.total_cards) * 100)
+                break
+
+    popular_decks = (
+        Deck.objects
+            .select_related('creator')
+            .filter(is_active=True)
+            .annotate(card_count=Count('cards'))
+            .filter(card_count__gt=0)
+            .order_by('-card_count')[:3]
+    )
+
+    recent_activities_qs = LearningActivity.objects.filter(user=user).select_related('deck').order_by('-activity_at')[:4]
+    recent_activities = []
+    
+    for activity in recent_activities_qs:
+        deck_name = activity.deck.title if activity.deck else ""
+        
+        if activity.activity_type == 'quiz_completed':
+            icon = 'bx bxs-bar-chart-alt-2 text-warning'
+            success_rate = activity.details.get('success_rate', 0) if activity.details else 0
+            text = f"Quiz sonucu: %{success_rate} başarı ({deck_name})"
+        elif activity.activity_type == 'deck_completed':
+            icon = 'bx bxs-check-circle text-success'
+            text = f"Deste tamamlandı ({deck_name})"
+        elif activity.activity_type == 'cards_learned':
+            icon = 'bx bxs-book-bookmark text-primary'
+            text = f"Yeni kartlar öğrenildi ({deck_name})"
+        else:
+            icon = 'bx bx-history text-secondary'
+            text = f"Aktivite gerçekleştirildi ({deck_name})"
+
+        recent_activities.append({
+            'icon': icon,
+            'text': text,
+            'date': activity.activity_at
+        })
+
+    user_settings, _ = UserSettings.objects.get_or_create(user=user)
+    istanbul_tz = pytz.timezone('Europe/Istanbul')
+    today_start = timezone.now().astimezone(istanbul_tz).replace(hour=0, minute=0, second=0, microsecond=0)
+    
+    show_study_reminder = False
+    if user_settings.study_reminders:
+        has_studied = StudySession.objects.filter(user=user, created_at__gte=today_start).exists()
+        if not has_studied:
+            show_study_reminder = True
+            
+    show_quiz_notification = False
+    if user_settings.quiz_notifications:
+        has_taken_quiz = LearningActivity.objects.filter(user=user, activity_type='quiz_completed', activity_at__gte=today_start).exists()
+        if not has_taken_quiz and learned_cards_count > 0:
+            show_quiz_notification = True
+
+    context = {
+        'learned_cards_count': learned_cards_count,
+        'completed_decks_count': completed_decks_count,
+        'avg_quiz_success': avg_quiz_success,
+        'last_studied_deck': last_studied_deck,
+        'last_deck_progress': last_deck_progress,
+        'popular_decks': popular_decks,
+        'recent_activities': recent_activities,
+        'show_study_reminder': show_study_reminder,
+        'show_quiz_notification': show_quiz_notification,
+    }
+    return render(request, 'dashboard.html', context)
+
+@login_required
+def learn_view(request):
+    decks = (
+        Deck.objects
+        .filter(
+            Q(visibility='public') | Q(creator=request.user),
+            is_active=True
+        )
+        .select_related('category', 'creator')
+        .annotate(
+            card_count=Count('cards', distinct=True),
+            is_favorited=Exists(
+                FavoriteDeck.objects.filter(
+                    deck=OuterRef('pk'),
+                    user=request.user
+                )
+            )
+        )
+        .distinct()
+    )
+
+    context = {'decks': decks}
+    return render(request, 'learn.html', context)
+
+@login_required
+def deck_detail_view(request, pk=None):
+    deck = Deck.objects.filter(pk=pk).first() if pk else Deck.objects.first()
+
+    if not deck:
+        return redirect('learn')
+    
+    if not deck.is_active:
+        messages.error(request, 'Bu deste şu anda kullanıma kapalı.')
+        return redirect('learn')
+
+    is_owner = deck.creator == request.user
+    card_count = deck.cards.count()
+    estimated_time = card_count * 2
+    preview_cards = (
+    deck.cards
+    .annotate(
+        is_favorited=Exists(
+            FavoriteCard.objects.filter(
+                user=request.user,
+                card=OuterRef('pk')
+            )
+        )
+    )
+)[:3]
+    is_favorited = FavoriteDeck.objects.filter(
+        user=request.user,
+        deck=deck
+    ).exists()
+
+    context = {
+        'deck': deck,
+        'is_owner': is_owner,
+        'card_count': card_count,
+        'estimated_time': estimated_time,
+        'preview_cards': preview_cards,
+        'is_favorited': is_favorited,
+    }
+
+    return render(request, 'deck_detail.html', context)
+
+@login_required
+def flashcard_view(request, deck_id, only_unknown=False):
+    deck = Deck.objects.filter(id=deck_id).first()
+    if not deck:
+        return redirect('learn')
+        
+    user_settings, created = UserSettings.objects.get_or_create(user=request.user)
+        
+    cards_query = deck.cards.all()
+    if only_unknown:
+        known_card_ids = UserCardProgress.objects.filter(
+            user=request.user, card__deck=deck, repetition_level__gt=0
+        ).values_list('card_id', flat=True)
+        cards_query = cards_query.exclude(id__in=known_card_ids)
+
+    if user_settings.shuffle_cards:
+        cards_query = cards_query.order_by('?')
+    else:
+        cards_query = cards_query.order_by('id')
+
+    cards_data = [{'id': card.id, 'front': card.front, 'back': card.back} for card in cards_query]
+    context = {'deck': deck, 'cards_json': json.dumps(cards_data), 'user_settings': user_settings}
+    request.session['learning_start_time'] = time.time()
+    return render(request, 'flashcard.html', context)
+
+
+@login_required
+def deck_summary_view(request, deck_id):
+    deck = Deck.objects.filter(id=deck_id).first()
+    if not deck:
+        return redirect('learn')
+    
+    known_card_ids = UserCardProgress.objects.filter(
+        user=request.user, card__deck=deck, repetition_level__gt=0
+    ).values_list('card_id', flat=True)
+
+    known_cards = deck.cards.filter(id__in=known_card_ids)
+    unknown_cards = deck.cards.exclude(id__in=known_card_ids)
+        
+    context = {
+        'deck': deck,
+        'total_cards': deck.cards.count(),
+        'known_cards': known_cards,
+        'unknown_cards': unknown_cards,
+        'known_count': known_cards.count(),
+        'unknown_count': unknown_cards.count(),
+    }
+    return render(request, 'deck_summary.html', context)
+
+
+@login_required
+def quiz_question_view(request):
+    deck_id = request.GET.get('deck_id')
+    deck = Deck.objects.filter(id=deck_id).first() if deck_id else None
+    context = {'deck': deck, 'deck_id': deck_id}
+    return render(request, 'quiz_question.html', context)
+
+
+@login_required
+def quiz_summary_view(request):
+    quiz_id = request.GET.get('quiz_id')
+    quiz = Quiz.objects.filter(id=quiz_id, user=request.user).first() if quiz_id else None
+    
+    correct_count = 0
+    wrong_count = 0
+    success_rate = 0
+    
+    if quiz:
+        correct_count = quiz.questions.filter(answers__is_correct=True).count()
+        total = quiz.total_questions
+        wrong_count = total - correct_count
+        if total > 0:
+            success_rate = round((correct_count / total) * 100, 2)
+            
+    context = {
+        'quiz': quiz,
+        'correct_count': correct_count,
+        'wrong_count': wrong_count,
+        'success_rate': success_rate,
+    }
+    return render(request, 'quiz_summary.html', context)
+
+@login_required
+def my_decks_view(request):
+    decks = (
+        Deck.objects
+        .filter(
+            creator=request.user,
+            is_active=True)
+        .select_related('category')
+        .annotate(
+            is_favorited=Exists(
+                FavoriteDeck.objects.filter(
+                    user=request.user,
+                    deck=OuterRef('pk')
+                )
+            )
+        )
+    )
+
+    context = {'decks': decks}
+    return render(request, 'my_decks.html', context)
+
+@login_required
+def favorites_view(request):
+    return render(request, 'favorites.html')
+
+@login_required
+def create_deck_view(request):
+    categories = Category.objects.all()
+    if request.method == 'POST':
+        title = request.POST.get('title')
+        description = request.POST.get('description')
+        category_id = request.POST.get('category')
+        difficulty_level = request.POST.get('difficulty_level', 'beginner')
+        visibility = request.POST.get('visibility', 'public')
+        
+        category = Category.objects.filter(id=category_id).first()
+        if title and category:
+            Deck.objects.create(
+                title=title, description=description, category=category,
+                difficulty_level=difficulty_level, visibility=visibility, creator=request.user
+            )
+            messages.success(request, 'Deste başarıyla oluşturuldu!')
+            return redirect('my_decks')
+            
+    context = {'categories': categories}
+    return render(request, 'create_deck.html', context)
+
+@login_required
+def create_card_view(request, deck_id=None):
+    deck = Deck.objects.filter(id=deck_id, creator=request.user).first() or Deck.objects.filter(creator=request.user).first()
+    
+    if request.method == 'POST' and deck:
+        front = request.POST.get('front')
+        back = request.POST.get('back')
+        example = request.POST.get('example_sentence')
+        tag = request.POST.get('tag') 
+
+        if front and back:
+            Card.objects.create(
+                deck=deck, 
+                front=front, 
+                back=back, 
+                example_sentence=example, 
+                tag=tag
+            )
+            messages.success(request, 'Kart başarıyla eklendi!')
+            return redirect('create_card_with_id', deck_id=deck.id) if deck_id else redirect('create_card')
+            
+    cards = (
+    deck.cards
+    .annotate(
+        is_favorited=Exists(
+            FavoriteCard.objects.filter(
+                user=request.user,
+                card=OuterRef('pk')
+            )
+        )
+    )
+    if deck
+    else []
+)
+    context = {'deck': deck, 'cards': cards}
+    return render(request, 'create_card.html', context)
+
+
+class QuizViewSet(viewsets.ModelViewSet):
+    serializer_class = QuizSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return Quiz.objects.filter(user=self.request.user).select_related('deck').prefetch_related('questions')
+
+    @action(detail=False, methods=['post'], url_path='start-quiz')
+    def start_quiz(self, request):
+        deck_id = request.data.get('deck_id')
+        requested_count = request.data.get('question_count', 10)
+
+        if not deck_id:
+            return Response({'detail': 'deck_id is required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            requested_count = int(requested_count)
+        except (TypeError, ValueError):
+            return Response({'detail': 'question_count must be an integer.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        if requested_count <= 0:
+            return Response({'detail': 'question_count must be greater than 0.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            deck = Deck.objects.get(
+                models.Q(visibility='public') | models.Q(creator=request.user),
+                id=deck_id
+            )
+        except Deck.DoesNotExist:
+            return Response({'detail': 'Deck not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        cards = list(deck.cards.all())
+        if not cards:
+            return Response({'detail': 'This deck has no cards.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        sample_size = min(requested_count, len(cards))
+        selected_cards = random.sample(cards, sample_size)
+        quiz = Quiz.objects.create(user=request.user, deck=deck, total_questions=sample_size)
+
+        for card in selected_cards:
+            question_text = f"{card.front} kelimesinin Türkçe karşılığı nedir?"
+            correct_answer = card.back
+
+            if card.example_sentence and re.search(rf'\b{re.escape(card.front)}\b', card.example_sentence, re.IGNORECASE):
+                question_text = re.sub(rf'\b{re.escape(card.front)}\b', '_______', card.example_sentence, count=1, flags=re.IGNORECASE)
+                correct_answer = card.front
+                options = [correct_answer]
+                other_cards = [other_card for other_card in cards if other_card.id != card.id]
+                random.shuffle(other_cards)
+                for other_card in other_cards:
+                    if other_card.front not in options:
+                        options.append(other_card.front)
+                    if len(options) == 4:
+                        break
+            else:
+                options = [correct_answer]
+                other_cards = [other_card for other_card in cards if other_card.id != card.id]
+                random.shuffle(other_cards)
+                for other_card in other_cards:
+                    if other_card.back not in options:
+                        options.append(other_card.back)
+                    if len(options) == 4:
+                        break
+
+            random.shuffle(options)
+            QuizQuestion.objects.create(quiz=quiz, card=card, question_text=question_text, correct_answer=correct_answer, options=options)
+            
+        return Response(QuizSerializer(quiz).data, status=status.HTTP_201_CREATED)
+        
+    @action(detail=True, methods=['post'], url_path='answer')
+    def answer(self, request, pk=None):
+        quiz = self.get_object()
+        question_id = request.data.get('question_id')
+        user_answer = request.data.get('user_answer')
+
+        if not question_id or user_answer is None:
+            return Response({'detail': 'question_id and user_answer are required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            question = quiz.questions.get(id=question_id)
+        except QuizQuestion.DoesNotExist:
+            return Response({'detail': 'Question not found in this quiz.'}, status=status.HTTP_404_NOT_FOUND)
+
+        if QuizAnswer.objects.filter(quiz=quiz, question=question).exists():
+            return Response({'detail': 'This question has already been answered.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        is_correct = (user_answer.strip().lower() == question.correct_answer.strip().lower())
+        answer = QuizAnswer.objects.create(quiz=quiz, question=question, user_answer=user_answer, is_correct=is_correct)
+
+        return Response({
+            'question_id': question.id,
+            'user_answer': user_answer,
+            'correct_answer': question.correct_answer,
+            'is_correct': is_correct,
+            'answer_id': answer.id,
+        }, status=status.HTTP_201_CREATED)
+        
+    @action(detail=True, methods=['post'], url_path='complete')
+    def complete(self, request, pk=None):
+        quiz = self.get_object()
+
+        if quiz.completed_at is not None:
+            return Response({'detail': 'Quiz is already completed.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        answered_count = QuizAnswer.objects.filter(quiz=quiz).count()
+        if answered_count < quiz.total_questions:
+            return Response({
+                'detail': 'All questions must be answered before completing the quiz.',
+                'answered_count': answered_count,
+                'total_questions': quiz.total_questions,
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        correct_count = QuizAnswer.objects.filter(quiz=quiz, is_correct=True).count()
+        total_questions = quiz.total_questions
+        wrong_count = total_questions - correct_count
+        success_rate = ((correct_count / total_questions) * 100 if total_questions > 0 else 0)
+        completion_time = timezone.now()
+        
+        previous_quiz = Quiz.objects.filter(
+            user=request.user, deck=quiz.deck, completed_at__isnull=False, completed_at__lt=completion_time
+        ).order_by('-completed_at').first()
+
+        previous_score = None
+        previous_correct_count = None
+        previous_total_questions = None
+        improvement = None
+
+        if previous_quiz:
+            previous_correct_count = QuizAnswer.objects.filter(quiz=previous_quiz, is_correct=True).count()
+            previous_total_questions = previous_quiz.total_questions
+            previous_score = ((previous_correct_count / previous_total_questions) * 100 if previous_total_questions > 0 else 0)
+
+            if success_rate > previous_score:
+                improvement = 'Geliştirildi'
+            elif success_rate < previous_score:
+                improvement = 'Geriledi'
+            else:
+                improvement = 'Aynı'
+
+        quiz.completed_at = completion_time
+        quiz.save(update_fields=['completed_at'])
+
+        LearningActivity.objects.create(
+            user=request.user,
+            activity_type='quiz_completed',
+            deck=quiz.deck,
+            details={
+                'quiz_id': quiz.id,
+                'total_questions': total_questions,
+                'correct_count': correct_count,
+                'wrong_count': wrong_count,
+                'success_rate': round(success_rate, 2),
+            }
+        )
+        
+        duration_seconds = max(
+            0,
+            int((completion_time - quiz.created_at).total_seconds())
+        )
+
+        duration_minutes = duration_seconds // 60
+        StudySession.objects.create(
+            user=request.user,
+            deck=quiz.deck,
+            duration_minutes=duration_minutes,
+            duration_seconds=duration_seconds,
+            success_rate=success_rate,
+            cards_learned=correct_count
+        )
+
+        return Response({
+            'quiz_id': quiz.id,
+            'total_questions': total_questions,
+            'correct_count': correct_count,
+            'wrong_count': wrong_count,
+            'success_rate': round(success_rate, 2),
+            'completed_at': quiz.completed_at,
+            'previous_quiz': {
+                'score': round(previous_score, 2) if previous_score is not None else None,
+                'correct_count': previous_correct_count,
+                'total_questions': previous_total_questions,
+            } if previous_quiz else None,
+            'improvement': improvement,
+        }, status=status.HTTP_200_OK)
+        
+
+@login_required
+@ensure_csrf_cookie
+def profile_view(request):
+    user = request.user
+
+    if request.method == 'POST':
+        first_name = request.POST.get('first_name', '').strip()
+        last_name = request.POST.get('last_name', '').strip()
+        profile_image = request.FILES.get('profile_image')
+
+        user.first_name = first_name
+        user.last_name = last_name
+
+        if profile_image:
+            user.profile_image = profile_image
+
+        user.save()
+
+        messages.success(
+            request,
+            'Profil bilgileriniz başarıyla güncellendi.'
+        )
+
+        return redirect('profile')
+
+    target_language = (
+        UserTargetLanguage.objects
+        .filter(user=user)
+        .first()
+    )
+
+    context = {
+        'user': user,
+        'target_language': target_language,
+        'language_choices': LANGUAGE_CHOICES,
+        'role_choices': ROLE_CHOICES,
+    }
+
+    return render(request, 'profile.html', context)
+
+@login_required
+def update_profile_api(request):
+    if request.method != 'PATCH':
+        return JsonResponse(
+            {'error': 'Only PATCH requests are allowed.'},
+            status=405
+        )
+
+    try:
+        data = json.loads(request.body)
+    except json.JSONDecodeError:
+        return JsonResponse(
+            {'error': 'Invalid JSON data.'},
+            status=400
+        )
+
+    user = request.user
+
+    valid_languages = dict(LANGUAGE_CHOICES)
+
+    first_name = data.get('first_name')
+    last_name = data.get('last_name')
+    username = data.get('username')
+
+    native_language = data.get('native_language')
+    target_language = data.get('target_language')
+
+    if first_name is not None:
+        user.first_name = first_name.strip()
+
+    if last_name is not None:
+        user.last_name = last_name.strip()
+
+    if username is not None:
+        username = username.strip()
+
+        if not username:
+            return JsonResponse(
+                {'error': 'Kullanıcı adı boş bırakılamaz.'},
+                status=400
+            )
+        if (
+            User.objects
+            .exclude(id=user.id)
+            .filter(username=username)
+            .exists()
+        ):
+            return JsonResponse(
+                {'error': 'Bu kullanıcı adı zaten alınmış.'},
+                status=400
+            )
+
+        user.username = username
+        
+    if native_language is not None:
+        if native_language not in valid_languages:
+            return JsonResponse(
+                {'error': 'Invalid native language.'},
+                status=400
+            )
+
+        user.native_language = native_language
+
+    user.save()
+
+    if target_language is not None:
+        if target_language != 'EN':
+            return JsonResponse(
+                {'error': 'MVP aşamasında yalnızca İngilizce öğrenilebilir.'},
+                status=400
+            )
+
+        target = (
+            UserTargetLanguage.objects
+            .filter(user=user)
+            .first()
+        )
+
+        if target:
+            target.language = 'EN'
+            target.save(update_fields=['language'])
+        else:
+            UserTargetLanguage.objects.create(
+                user=user,
+                language='EN',
+                level='A1'
+            )
+
+        current_target = (
+            UserTargetLanguage.objects
+            .filter(user=user)
+            .first()
+        )
+
+    return JsonResponse({
+        'success': True,
+        'username': user.username,
+        'first_name': user.first_name,
+        'last_name': user.last_name,
+        'native_language': user.native_language,
+        'target_language': (
+            current_target.language
+            if current_target
+            else None
+        ),
+    })
+class DashboardView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        user = request.user
+        first_name = user.first_name
+        learned_card_count = UserCardProgress.objects.filter(user=user, repetition_level__gt=0).values('card_id').distinct().count()
+        
+        completed_deck_count = Deck.objects.filter(cards__isnull=False).annotate(
+            total_cards=Count('cards', distinct=True),
+            learned_cards=Count(
+                'cards',
+                filter=Q(cards__user_progress__user=user, cards__user_progress__repetition_level__gt=0),
+                distinct=True
+            )
+        ).filter(learned_cards=F('total_cards')).count()
+        
+        completed_quizzes = Quiz.objects.filter(user=user, completed_at__isnull=False).annotate(
+            correct_count=Count('answers', filter=Q(answers__is_correct=True), distinct=True)
+        )
+
+        quiz_scores = []
+        for quiz in completed_quizzes:
+            if quiz.total_questions > 0:
+                score = (quiz.correct_count / quiz.total_questions) * 100
+                quiz_scores.append(score)
+
+        average_quiz_success = sum(quiz_scores) / len(quiz_scores) if quiz_scores else 0
+        
+        recent_activity_queryset = LearningActivity.objects.filter(user=user, deck__isnull=False).order_by('-activity_at')
+        recent_activity_list = list(recent_activity_queryset[:20])
+
+        recent_deck_ids = []
+        for activity in recent_activity_list:
+            if activity.deck_id not in recent_deck_ids:
+                recent_deck_ids.append(activity.deck_id)
+
+        continue_deck = None
+        if recent_deck_ids:
+            candidate_decks = Deck.objects.filter(
+                id__in=recent_deck_ids,
+                is_active=True
+            ).annotate(
+                total_cards=Count('cards', distinct=True),
+                learned_cards=Count(
+                    'cards',
+                    filter=Q(cards__user_progress__user=user, cards__user_progress__repetition_level__gt=0),
+                    distinct=True
+                )
+            )
+
+            candidate_map = {deck.id: deck for deck in candidate_decks}
+
+            for deck_id in recent_deck_ids:
+                deck = candidate_map.get(deck_id)
+                if not deck:
+                    continue
+
+                if deck.total_cards > 0 and deck.learned_cards < deck.total_cards:
+                    completion_percentage = (deck.learned_cards / deck.total_cards) * 100
+                    continue_deck = {
+                        'id': deck.id,
+                        'title': deck.title,
+                        'difficulty_level': deck.difficulty_level,
+                        'total_cards': deck.total_cards,
+                        'completion_percentage': round(completion_percentage, 2),
+                    }
+                    break
+
+        popular_decks_queryset = Deck.objects.filter(visibility='public').annotate(
+            card_count=Count('cards', distinct=True),
+            favorite_count=Count('favorited_by', distinct=True)
+        ).order_by('-favorite_count', '-created_at')[:3]
+
+        popular_decks = [
+            {
+                'id': deck.id,
+                'title': deck.title,
+                'card_count': deck.card_count,
+                'difficulty_level': deck.difficulty_level,
+            }
+            for deck in popular_decks_queryset
+        ]
+
+        activity_messages = {
+            'deck_completed': 'Deste tamamlandı',
+            'quiz_completed': 'Quiz tamamlandı',
+            'cards_learned': 'Kartlar öğrenildi',
+        }
+
+        recent_activities_queryset = LearningActivity.objects.filter(user=user).select_related('deck').order_by('-activity_at')[:3]
+        recent_activities = []
+
+        for activity in recent_activities_queryset:
+            recent_activities.append({
+                'activity_type': activity.activity_type,
+                'message': activity_messages.get(activity.activity_type, 'Aktivite gerçekleştirildi'),
+                'deck_id': activity.deck_id,
+                'deck_title': activity.deck.title if activity.deck else None,
+                'activity_at': activity.activity_at,
+            })
+
+        return Response({
+            'user': {'first_name': first_name},
+            'statistics': {
+                'completed_decks': completed_deck_count,
+                'learned_cards': learned_card_count,
+                'average_quiz_success': round(average_quiz_success, 2),
+            },
+            'continue_learning': continue_deck,
+            'popular_decks': popular_decks,
+            'recent_activities': recent_activities,
+        })
+

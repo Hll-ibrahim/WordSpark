@@ -1,10 +1,8 @@
 from django.db import models
 from django.utils import timezone
-
 from users.models import User
-# Örnek: Modeller başka bir app içindeyse
-from core.models import Deck, Card
-# Create your models here.
+from card.models import Deck, Card
+
 
 class UserDeckProgress(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='deck_progress')
