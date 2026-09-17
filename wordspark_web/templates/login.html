@@ -45,7 +45,7 @@
               <form
                 id="formAuthentication"
                 class="mb-3"
-                action="{% url 'login' %}"
+                action="{% url 'users:login' %}"
                 method="POST">
                 {% csrf_token %}
                 <div class="mb-3">

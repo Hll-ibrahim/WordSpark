@@ -55,11 +55,7 @@ urlpatterns = [
     path('admin-panel/decks/<int:pk>/delete/', admin_deck_delete_view, name='admin_deck_delete'),
     path('admin-panel/cards/<int:pk>/edit/',admin_card_edit_view,name='admin_card_edit'),
     path('admin-panel/cards/<int:pk>/delete/',admin_card_delete_view,name='admin_card_delete'),
-    path('login/', UserLoginView.as_view(), name='login'),
-    path('register/', RegisterView.as_view(), name='register'),
-    path('verify-email/', VerifyEmailView.as_view(), name='verify_email'),
-    path('resend-verification-code/', ResendVerificationCodeView.as_view(), name='resend_verification_code'),
-    path('logout/', UserLogoutView.as_view(), name='logout'),
+    
     path('my-decks/', my_decks_view, name='my_decks'),
     path('deck/create/', create_deck_view, name='create_deck'),
     path('learn/', learn_view, name='learn'),
@@ -76,62 +72,7 @@ urlpatterns = [
     path('aktivite-detayi/<int:activity_id>/', activity_detail_view, name='activity_detail'),
     path('profile/', profile_view, name='profile'),
     path('api/profile/update/', update_profile_api, name='update_profile'),
-    path('password-change/', CustomPasswordChangeView.as_view(), name='password_change'),
-    path(
-        'password-reset/',
-        CustomPasswordResetView.as_view(),
-        name='password_reset'
-    ),
-    path(
-        'password-reset/done/',
-        auth_views.PasswordResetDoneView.as_view(
-            template_name='password/password_reset_done.html'
-        ),
-        name='password_reset_done'
-    ),
-    path(
-        'password-reset/confirm/<uidb64>/<token>/',
-        CustomPasswordResetConfirmView.as_view(
-            template_name='password/password_reset_confirm.html',
-            success_url=reverse_lazy('password_reset_complete')
-        ),
-        name='password_reset_confirm'
-    ),
-    path(
-        'password-reset/complete/',
-        auth_views.PasswordResetCompleteView.as_view(
-            template_name='password/password_reset_complete.html'
-        ),
-        name='password_reset_complete'
-    ),
-    path(
-        'sifremi-unuttum/',
-        CustomPasswordResetView.as_view(),
-        name='password_reset'
-    ),
-    path(
-        'sifremi-unuttum/gonderildi/',
-        auth_views.PasswordResetDoneView.as_view(
-            template_name='password/password_reset_done.html'
-        ),
-        name='password_reset_done'
-    ),
-    path(
-        'sifremi-unuttum/onayla/<uidb64>/<token>/',
-        CustomPasswordResetConfirmView.as_view(
-            template_name='password/password_reset_confirm.html',
-            success_url=reverse_lazy('password_reset_complete')
-        ),
-        name='password_reset_confirm'
-    ),
-    path(
-        'sifremi-unuttum/tamamlandi/',
-        auth_views.PasswordResetCompleteView.as_view(
-            template_name='password/password_reset_complete.html'
-        ),
-        name='password_reset_complete'
-    ),
-    path('ayarlar/', settings_view, name='settings'),
+    
 ]
 
 if settings.DEBUG:
