@@ -17,10 +17,37 @@ from .views import (
     profile_view,
     update_profile_api,
     dashboard_view,
+    QuizViewSet,
+    DeckViewSet,
+    CardViewSet,
 )
+from rest_framework.routers import DefaultRouter
+
 app_name = 'card'
 
-urlpatterns = [
+router = DefaultRouter()
+
+router.register(
+    r'quizzes',
+    QuizViewSet,
+    basename='quiz'
+)
+
+
+router.register(
+    r'decks',
+    DeckViewSet,
+    basename='deck'
+)
+
+router.register(
+    r'cards',
+    CardViewSet,
+    basename='card'
+)
+
+
+urlpatterns = router.urls + [
     path('', dashboard_view, name='home'),
     path('my-decks/', my_decks_view, name='my_decks'),
     path('deck/create/', create_deck_view, name='create_deck'),
