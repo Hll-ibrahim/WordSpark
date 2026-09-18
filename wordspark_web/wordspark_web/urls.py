@@ -23,4 +23,6 @@ urlpatterns = [
     path('users/', include('users.urls')),
     path('',include('activity.urls')),
     path('',include('card.urls')),
+
+    path('api/users/', include('users.api_urls')),
 ]

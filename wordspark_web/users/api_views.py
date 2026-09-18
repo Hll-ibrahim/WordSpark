@@ -1,0 +1,113 @@
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from rest_framework.permissions import IsAuthenticated
+from django.core.mail import send_mail
+from django.template.loader import render_to_string
+from django.utils import timezone
+from datetime import timedelta
+import secrets
+
+from .models import EmailVerification, User, UserSettings
+
+class RegisterAPIView(APIView):
+    def post(self, request):
+        username = request.data.get('username')
+        email = request.data.get('email')
+        password = request.data.get('password')
+
+        if User.objects.filter(email=email).exists():
+            return Response({'error': 'Bu e-posta zaten kayıtlı.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        # Kullanıcıyı pasif olarak oluştur
+        user = User.objects.create_user(username=username, email=email, password=password)
+        user.is_active = False
+        user.save()
+
+        # Doğrulama Kodu Üret
+        now = timezone.now()
+        code = f"{secrets.randbelow(1_000_000):06d}"
+        EmailVerification.objects.create(
+            user=user,
+            code=code,
+            expires_at=now + timedelta(minutes=5)
+        )
+
+        # E-posta Gönderimi
+        html_message = render_to_string(
+            'password/email_verification.html',
+            {'username': user.get_username(), 'code': code}
+        )
+
+        send_mail(
+            subject='WordSpark - E-posta Doğrulama',
+            message=f'Merhaba {user.get_username()},\n\nWordSpark doğrulama kodunuz: {code}\n\nBu kod 5 dakika boyunca geçerlidir.',
+            from_email=None,
+            recipient_list=[user.email],
+            html_message=html_message,
+            fail_silently=False,
+        )
+
+        # Mobil uygulamaya Session yerine başarılı mesajı ve email bilgisini dönüyoruz
+        return Response({
+            'message': 'Kayıt başarılı. Doğrulama kodu e-postanıza gönderildi.',
+            'email': user.email
+        }, status=status.HTTP_201_CREATED)
+
+
+class VerifyEmailAPIView(APIView):
+    def post(self, request):
+        email = request.data.get('email')
+        code = request.data.get('code')
+
+        # Gelen email ve koda göre veritabanında arama yapıyoruz (Session kullanmadan)
+        verification = EmailVerification.objects.filter(
+            user__email=email, 
+            code=code, 
+            verified_at__isnull=True, 
+            expires_at__gt=timezone.now()
+        ).select_related('user').first()
+
+        if not verification:
+            return Response({'error': 'Geçersiz veya süresi dolmuş doğrulama kodu.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        # Kullanıcıyı Aktifleştir
+        user = verification.user
+        user.is_active = True
+        user.save(update_fields=['is_active'])
+
+        verification.verified_at = timezone.now()
+        verification.save(update_fields=['verified_at'])
+
+        return Response({'message': 'E-postanız başarıyla doğrulandı. Artık giriş yapabilirsiniz.'}, status=status.HTTP_200_OK)
+
+
+class SettingsAPIView(APIView):
+    # Bu route'a sadece Token sahibi (giriş yapmış) kullanıcılar erişebilir
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        settings_obj, _ = UserSettings.objects.get_or_create(user=request.user)
+        data = {
+            'theme': settings_obj.theme,
+            'study_reminders': settings_obj.study_reminders,
+            'quiz_notifications': settings_obj.quiz_notifications,
+            'auto_card_transition': settings_obj.auto_card_transition,
+            'transition_duration': settings_obj.transition_duration,
+            'shuffle_cards': settings_obj.shuffle_cards,
+            'sound_effects': settings_obj.sound_effects,
+            'pronunciations': settings_obj.pronunciations,
+        }
+        return Response(data, status=status.HTTP_200_OK)
+
+    def post(self, request):
+        settings_obj, _ = UserSettings.objects.get_or_create(user=request.user)
+        
+        # İstekten (JSON) gelen verileri alıp kaydediyoruz
+        settings_obj.theme = request.data.get('theme', settings_obj.theme)
+        settings_obj.study_reminders = request.data.get('study_reminders', settings_obj.study_reminders)
+        settings_obj.quiz_notifications = request.data.get('quiz_notifications', settings_obj.quiz_notifications)
+        settings_obj.transition_duration = int(request.data.get('transition_duration', settings_obj.transition_duration))
+        settings_obj.save()
+        
+        return Response({'message': 'Ayarlarınız başarıyla güncellendi.'}, status=status.HTTP_200_OK)
