@@ -206,7 +206,7 @@
     playTransitionSound();
     const cardId = cards[currentIndex].id;
 
-    fetch(`/deck/card/${cardId}/progress/`, {
+    fetch(`/activity/deck/card/${cardId}/progress/`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
