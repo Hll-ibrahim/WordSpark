@@ -1,0 +1,375 @@
+from rest_framework import viewsets
+from rest_framework.permissions import IsAuthenticated
+from django.db.models import Count, Q, Value, BooleanField
+from .models import Category, Deck, Card, Quiz
+from rest_framework.decorators import action
+from rest_framework.response import Response
+from rest_framework import status
+from django.utils import timezone
+from .models import QuizAnswer, QuizQuestion
+import random
+from .serializers import (
+    CategorySerializer, 
+    DeckListSerializer, 
+    DeckDetailSerializer, 
+    CardSerializer, 
+    QuizSerializer,
+    QuizQuestion,
+)
+from django.utils import timezone
+from datetime import timedelta
+from django.core.exceptions import PermissionDenied
+from activity.models import FavoriteDeck, FavoriteCard, UserCardProgress, LearningActivity, StudySession
+
+class CategoryViewSet(viewsets.ModelViewSet):
+    queryset = Category.objects.all()
+    serializer_class = CategorySerializer
+    permission_classes = [IsAuthenticated]
+
+class DeckViewSet(viewsets.ModelViewSet):
+    permission_classes = [IsAuthenticated]
+
+    def get_serializer_class(self):
+        # Eğer tek bir destenin detayına bakılıyorsa DetailSerializer, 
+        # Liste çekiliyorsa ListSerializer kullanır.
+        if self.action == 'retrieve':
+            return DeckDetailSerializer
+        return DeckListSerializer
+
+    def get_queryset(self):
+        user = self.request.user
+        
+        # 1. Herkese açık olanlar VE kullanıcının kendi desteleri
+        qs = Deck.objects.filter(Q(visibility='public') | Q(creator=user))
+        
+        # 2. Serializer'ın beklediği "card_count" değerini hesapla
+        qs = qs.annotate(card_count=Count('cards'))
+        
+        # 3. is_favorited alanı için varsayılan değer (Hata vermemesi için)
+        # Gerçek favori kontrolü activity app'indeki modele bağlıdır. Şimdilik False dönüyoruz.
+        qs = qs.annotate(is_favorited=Value(False, output_field=BooleanField()))
+        
+        return qs
+
+    def perform_create(self, serializer):
+        # Deste oluşturulurken creator otomatik atanır
+        serializer.save(creator=self.request.user)
+        
+    @action(detail=True, methods=['post'])
+    def favorite(self, request, pk=None):
+        deck = self.get_object()
+        favorite, created = FavoriteDeck.objects.get_or_create(user=request.user, deck=deck)
+
+        if not created:
+            favorite.delete()
+            is_favorited = False
+        else:
+            is_favorited = True
+
+        return Response({
+            'deck_id': deck.id,
+            'is_favorited': is_favorited
+        })
+
+
+class CardViewSet(viewsets.ModelViewSet):
+    serializer_class = CardSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        qs = Card.objects.all()
+        
+        # Flutter'dan deste ID'sine göre kartları filtrelemek için
+        deck_id = self.request.query_params.get('deck_id')
+        if deck_id:
+            qs = qs.filter(deck_id=deck_id)
+            
+        # Serializer'ın beklediği is_favorited alanı
+        qs = qs.annotate(is_favorited=Value(False, output_field=BooleanField()))
+        
+        return qs
+    
+    @action(detail=True, methods=['post'], url_path='review')
+    def review(self, request, pk=None):
+        card = self.get_object()
+        is_known = request.data.get('is_known')
+
+        if not isinstance(is_known, bool):
+            return Response({'detail': 'is_known parametresi boolean (true/false) olmalıdır.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        progress, created = UserCardProgress.objects.get_or_create(user=request.user, card=card)
+        now = timezone.now()
+        progress.repetition_count += 1
+        progress.last_studied_at = now
+
+        if is_known:
+            progress.repetition_level = min(progress.repetition_level + 1, 4)
+            intervals = {1: 1, 2: 3, 3: 7, 4: 30}
+            days = intervals[progress.repetition_level]
+            progress.next_review_at = now + timedelta(days=days)
+        else:
+            progress.repetition_level = 0
+            progress.next_review_at = now
+
+        progress.save()
+
+        return Response({
+            'card_id': card.id,
+            'is_known': is_known,
+            'repetition_level': progress.repetition_level,
+            'next_review_at': progress.next_review_at,
+        }, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post'], url_path='favorite')
+    def favorite(self, request, pk=None):
+        card = self.get_object()
+        favorite = FavoriteCard.objects.filter(user=request.user, card=card)
+        
+        if favorite.exists():
+            favorite.delete()
+            is_favorited = False
+        else:
+            FavoriteCard.objects.create(user=request.user, card=card)
+            is_favorited = True
+
+        return Response({'card_id': card.id, 'is_favorited': is_favorited}, status=status.HTTP_200_OK)
+
+
+class QuizViewSet(viewsets.ModelViewSet):
+    serializer_class = QuizSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return Quiz.objects.filter(user=self.request.user)
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
+
+    @action(detail=False, methods=['post'], url_path='start-quiz')
+    def start_quiz(self, request):
+        # 1. Hangi desteden quiz başlatılacak?
+        deck_id = request.query_params.get('deck_id') or request.data.get('deck_id')
+        
+        if not deck_id:
+            return Response({"detail": "deck_id belirtilmek zorunda."}, status=status.HTTP_400_BAD_REQUEST)
+            
+        deck = Deck.objects.filter(id=deck_id).first()
+        if not deck:
+            return Response({"detail": "Deste bulunamadı."}, status=status.HTTP_404_NOT_FOUND)
+            
+        # 2. Destenin kartlarını çek
+        cards = list(Card.objects.filter(deck=deck))
+        if not cards:
+            return Response(
+                {"detail": "Bu destede hiç kart yok. Lütfen önce kart ekleyin."}, 
+                status=status.HTTP_400_BAD_REQUEST
+            )
+            
+        # 3. Ana Quiz kaydını oluştur
+        quiz = Quiz.objects.create(
+            user=request.user,
+            deck=deck,
+            total_questions=len(cards)
+        )
+        
+        # 4. Şıkları oluşturmak için tüm cevapları bir listeye topla
+        all_answers = [card.back for card in cards]
+        
+        questions_to_create = []
+        for card in cards:
+            correct_answer = card.back
+            options = [correct_answer]
+            
+            # Yanlış cevapları seç (doğru cevap hariç)
+            wrong_answers = [ans for ans in all_answers if ans != correct_answer]
+            
+            # En fazla 3 tane yanlış şık seç (eğer destede az kart varsa olanı kadar alır)
+            num_wrong_to_pick = min(3, len(wrong_answers))
+            if num_wrong_to_pick > 0:
+                selected_wrong = random.sample(wrong_answers, num_wrong_to_pick)
+                options.extend(selected_wrong)
+                
+            # Şıkların yerini rastgele karıştır
+            random.shuffle(options) 
+            
+            # Soruyu veritabanına yazılmak üzere listeye ekle
+            questions_to_create.append(QuizQuestion(
+                quiz=quiz,
+                card=card,
+                question_text=card.front,
+                correct_answer=correct_answer,
+                options=options
+            ))
+            
+        # 5. Tüm soruları tek seferde veritabanına kaydet (Performans için bulk_create)
+        QuizQuestion.objects.bulk_create(questions_to_create)
+        
+        # 6. Oluşturulan quizi, soruları ve şıklarıyla birlikte JSON olarak dön
+        serializer = self.get_serializer(quiz)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+    
+    
+    @action(detail=True, methods=['post'], url_path='submit')
+    def submit_quiz(self, request, pk=None):
+        quiz = self.get_object()
+        
+        if quiz.completed_at:
+            return Response({"detail": "Bu quiz zaten tamamlanmış."}, status=status.HTTP_400_BAD_REQUEST)
+
+        # Mobilden gelen cevaplar listesi. Format: [{"question_id": 1, "user_answer": "Widget"}, ...]
+        answers_data = request.data.get('answers', [])
+
+        answers_to_create = []
+        for ans in answers_data:
+            question = QuizQuestion.objects.filter(id=ans.get('question_id'), quiz=quiz).first()
+            if not question:
+                continue
+                
+            user_answer = ans.get('user_answer')
+            is_correct = (user_answer == question.correct_answer)
+            
+            answers_to_create.append(QuizAnswer(
+                quiz=quiz,
+                question=question,
+                user_answer=user_answer,
+                is_correct=is_correct
+            ))
+
+        # Tüm cevapları tek seferde kaydet
+        if answers_to_create:
+            QuizAnswer.objects.bulk_create(answers_to_create)
+
+        # Quizi tamamlandı olarak işaretle
+        quiz.completed_at = timezone.now()
+        quiz.save()
+
+        # Sonuçları hesapla ve dön
+        correct_count = sum(1 for a in answers_to_create if a.is_correct)
+        total = quiz.total_questions
+
+        return Response({
+            "detail": "Quiz tamamlandı.",
+            "correct": correct_count,
+            "wrong": total - correct_count,
+            "total": total,
+            "success_rate": round((correct_count / total) * 100, 2) if total > 0 else 0
+        }, status=status.HTTP_200_OK)
+        
+        
+from rest_framework.views import APIView
+from django.db.models import F
+
+class DashboardAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        user = request.user
+        first_name = user.first_name
+        
+        learned_card_count = UserCardProgress.objects.filter(user=user, repetition_level__gt=0).values('card_id').distinct().count()
+        
+        completed_deck_count = Deck.objects.filter(cards__isnull=False).annotate(
+            total_cards=Count('cards', distinct=True),
+            learned_cards=Count(
+                'cards',
+                filter=Q(cards__user_progress__user=user, cards__user_progress__repetition_level__gt=0),
+                distinct=True
+            )
+        ).filter(learned_cards=F('total_cards')).count()
+        
+        completed_quizzes = Quiz.objects.filter(user=user, completed_at__isnull=False).annotate(
+            correct_count=Count('answers', filter=Q(answers__is_correct=True), distinct=True)
+        )
+
+        quiz_scores = []
+        for quiz in completed_quizzes:
+            if quiz.total_questions > 0:
+                score = (quiz.correct_count / quiz.total_questions) * 100
+                quiz_scores.append(score)
+
+        average_quiz_success = sum(quiz_scores) / len(quiz_scores) if quiz_scores else 0
+        
+        recent_activity_queryset = LearningActivity.objects.filter(user=user, deck__isnull=False).order_by('-activity_at')
+        recent_activity_list = list(recent_activity_queryset[:20])
+
+        recent_deck_ids = []
+        for activity in recent_activity_list:
+            if activity.deck_id not in recent_deck_ids:
+                recent_deck_ids.append(activity.deck_id)
+
+        continue_deck = None
+        if recent_deck_ids:
+            candidate_decks = Deck.objects.filter(
+                id__in=recent_deck_ids,
+                is_active=True
+            ).annotate(
+                total_cards=Count('cards', distinct=True),
+                learned_cards=Count(
+                    'cards',
+                    filter=Q(cards__user_progress__user=user, cards__user_progress__repetition_level__gt=0),
+                    distinct=True
+                )
+            )
+
+            candidate_map = {deck.id: deck for deck in candidate_decks}
+
+            for deck_id in recent_deck_ids:
+                deck = candidate_map.get(deck_id)
+                if not deck:
+                    continue
+
+                if deck.total_cards > 0 and deck.learned_cards < deck.total_cards:
+                    completion_percentage = (deck.learned_cards / deck.total_cards) * 100
+                    continue_deck = {
+                        'id': deck.id,
+                        'title': deck.title,
+                        'difficulty_level': deck.difficulty_level,
+                        'total_cards': deck.total_cards,
+                        'completion_percentage': round(completion_percentage, 2),
+                    }
+                    break
+
+        popular_decks_queryset = Deck.objects.filter(visibility='public').annotate(
+            card_count=Count('cards', distinct=True),
+            favorite_count=Count('favorited_by', distinct=True)
+        ).order_by('-favorite_count', '-created_at')[:3]
+
+        popular_decks = [
+            {
+                'id': deck.id,
+                'title': deck.title,
+                'card_count': deck.card_count,
+                'difficulty_level': deck.difficulty_level,
+            }
+            for deck in popular_decks_queryset
+        ]
+
+        activity_messages = {
+            'deck_completed': 'Deste tamamlandı',
+            'quiz_completed': 'Quiz tamamlandı',
+            'cards_learned': 'Kartlar öğrenildi',
+        }
+
+        recent_activities_queryset = LearningActivity.objects.filter(user=user).select_related('deck').order_by('-activity_at')[:3]
+        recent_activities = []
+
+        for activity in recent_activities_queryset:
+            recent_activities.append({
+                'activity_type': activity.activity_type,
+                'message': activity_messages.get(activity.activity_type, 'Aktivite gerçekleştirildi'),
+                'deck_id': activity.deck_id,
+                'deck_title': activity.deck.title if activity.deck else None,
+                'activity_at': activity.activity_at,
+            })
+
+        return Response({
+            'user': {'first_name': first_name},
+            'statistics': {
+                'completed_decks': completed_deck_count,
+                'learned_cards': learned_card_count,
+                'average_quiz_success': round(average_quiz_success, 2),
+            },
+            'continue_learning': continue_deck,
+            'popular_decks': popular_decks,
+            'recent_activities': recent_activities,
+        })

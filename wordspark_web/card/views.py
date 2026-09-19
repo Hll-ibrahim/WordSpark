@@ -496,10 +496,6 @@ def my_decks_view(request):
     return render(request, 'my_decks.html', context)
 
 @login_required
-def favorites_view(request):
-    return render(request, 'favorites.html')
-
-@login_required
 def create_deck_view(request):
     categories = Category.objects.all()
     if request.method == 'POST':
