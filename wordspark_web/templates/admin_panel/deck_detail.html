@@ -8,7 +8,7 @@
         <p class="text-muted mb-0">Deste ve kart detayları</p>
     </div>
 
-    <a href="{% url 'admin_decks' %}" class="btn btn-outline-secondary">
+    <a href="{% url 'admin_panel:admin_decks' %}" class="btn btn-outline-secondary">
         <i class="bx bx-arrow-back me-1"></i>
         Destelere Dön
     </a>
@@ -169,7 +169,7 @@
                     <td class="text-nowrap">
 
                         <a
-                            href="{% url 'admin_card_edit' card.pk %}"
+                            href="{% url 'admin_panel:admin_card_edit' card.pk %}"
                             class="btn btn-sm btn-outline-primary"
                             title="Kartı Düzenle"
                         >
@@ -233,7 +233,7 @@
                 </div>
 
                 <a
-                    href="{% url 'admin_deck_detail' edit_card.deck_id %}"
+                    href="{% url 'admin_panel:admin_deck_detail' edit_card.deck_id %}"
                     class="btn-close"
                 ></a>
 
@@ -241,7 +241,7 @@
 
             <form
                 method="post"
-                action="{% url 'admin_card_edit' edit_card.pk %}"
+                action="{% url 'admin_panel:admin_card_edit' edit_card.pk %}"
             >
 
                 {% csrf_token %}
@@ -319,7 +319,7 @@
                 <div class="modal-footer">
 
                     <a
-                        href="{% url 'admin_deck_detail' edit_card.deck_id %}"
+                        href="{% url 'admin_panel:admin_deck_detail' edit_card.deck_id %}"
                         class="btn btn-outline-secondary"
                     >
                         İptal
@@ -475,7 +475,7 @@
 
                 const response =
                     await fetch(
-                        `/admin-panel/cards/${cardId}/delete/`,
+                        `/panel/cards/${cardId}/delete/`,
                         {
                             method: 'POST',
                             headers: {

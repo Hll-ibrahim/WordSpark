@@ -189,7 +189,7 @@ def admin_user_delete_view(request, pk):
                 f'{username} kullanıcısı silindi.'
             )
 
-    return redirect('admin_users')
+    return redirect('admin_panel:admin_users')
 
 @superuser_required
 def admin_decks_view(request):
@@ -297,7 +297,7 @@ def admin_deck_delete_view(request, pk):
             f'"{title}" destesi silindi.'
         )
 
-    return redirect('admin_decks')
+    return redirect('admin_panel:admin_decks')
 
 
 @superuser_required
@@ -367,7 +367,7 @@ def admin_card_delete_view(request, pk):
         )
 
     return redirect(
-        'admin_deck_detail',
+        'admin_panel:admin_deck_detail',
         pk=deck_id
     )
 

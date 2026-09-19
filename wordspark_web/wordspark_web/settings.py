@@ -24,6 +24,7 @@ INSTALLED_APPS = [
     'users',
     'activity',
     'card',
+    'admin_panel',
     'rest_framework',
     'rest_framework_simplejwt',
 ]

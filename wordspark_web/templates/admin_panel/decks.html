@@ -8,7 +8,7 @@
         <p class="text-muted mb-0">WordSpark'taki tüm desteleri görüntüle</p>
     </div>
 
-    <a href="{% url 'admin_dashboard' %}" class="btn btn-outline-secondary">
+    <a href="{% url 'admin_panel:admin_dashboard' %}" class="btn btn-outline-secondary">
         <i class="bx bx-arrow-back me-1"></i>
         Panele Dön
     </a>
@@ -116,14 +116,14 @@
 
                     <td class="text-nowrap">
                         <a
-                            href="{% url 'admin_deck_detail' deck.pk %}"
+                            href="{% url 'admin_panel:admin_deck_detail' deck.pk %}"
                             class="btn btn-sm btn-outline-secondary"
                             title="Desteyi Görüntüle"
                         >
                             <i class="bx bx-show"></i>
                         </a>
                         <a
-                            href="{% url 'admin_deck_edit' deck.pk %}"
+                            href="{% url 'admin_panel:admin_deck_edit' deck.pk %}"
                             class="btn btn-sm btn-outline-primary"
                             title="Desteyi Düzenle"
                         >
@@ -188,7 +188,7 @@
                 </div>
 
                 <a
-                    href="{% url 'admin_decks' %}"
+                    href="{% url 'admin_panel:admin_decks' %}"
                     class="btn-close"
                 ></a>
 
@@ -196,7 +196,7 @@
 
             <form
                 method="post"
-                action="{% url 'admin_deck_edit' edit_deck.pk %}"
+                action="{% url 'admin_panel:admin_deck_edit' edit_deck.pk %}"
             >
 
                 {% csrf_token %}
@@ -359,7 +359,7 @@
                 <div class="modal-footer">
 
                     <a
-                        href="{% url 'admin_decks' %}"
+                        href="{% url 'admin_panel:admin_decks' %}"
                         class="btn btn-outline-secondary"
                     >
                         İptal
@@ -484,7 +484,7 @@
             try {
 
                 const response = await fetch(
-                    `/admin-panel/decks/${deckId}/delete/`,
+                    `/panel/decks/${deckId}/delete/`,
                     {
                         method: 'POST',
                         headers: {

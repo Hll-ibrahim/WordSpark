@@ -62,24 +62,24 @@
           <div class="menu-inner-shadow"></div>
           <ul class="menu-inner py-1">
 
-            {% if 'admin-panel' in request.path %}
+            {% if '/panel/' in request.path %}
 
               <li class="menu-item {% if request.resolver_match.url_name == 'admin_dashboard' %}active{% endif %}">
-                <a href="{% url 'admin_dashboard' %}" class="menu-link">
+                <a href="{% url 'admin_panel:admin_dashboard' %}" class="menu-link">
                   <i class="menu-icon tf-icons bx bx-home-circle"></i>
                   <div>Admin Paneli</div>
                 </a>
               </li>
 
               <li class="menu-item {% if request.resolver_match.url_name == 'admin_users' %}active{% endif %}">
-                <a href="{% url 'admin_users' %}" class="menu-link">
+                <a href="{% url 'admin_panel:admin_users' %}" class="menu-link">
                   <i class="menu-icon tf-icons bx bx-user"></i>
                   <div>Kullanıcılar</div>
                 </a>
               </li>
 
               <li class="menu-item {% if request.resolver_match.url_name == 'admin_decks' or request.resolver_match.url_name == 'admin_deck_detail' %}active{% endif %}">
-                <a href="{% url 'admin_decks' %}" class="menu-link">
+                <a href="{% url 'admin_panel:admin_decks' %}" class="menu-link">
                   <i class="menu-icon tf-icons bx bx-book-open"></i>
                   <div>Desteler</div>
                 </a>

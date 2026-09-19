@@ -9,7 +9,7 @@
     </div>
 
     <a
-        href="{% url 'admin_dashboard' %}"
+        href="{% url 'admin_panel:admin_dashboard' %}"
         class="btn btn-outline-secondary"
 >
         <i class="bx bx-arrow-back me-1"></i>
@@ -146,7 +146,7 @@
 
                     <td class="text-nowrap">
                         <a
-                            href="{% url 'admin_user_edit' user.pk %}"
+                            href="{% url 'admin_panel:admin_user_edit' user.pk %}"
                             class="btn btn-sm btn-outline-primary"
                             title="Düzenle"
                         >
@@ -217,7 +217,7 @@
                 </div>
 
                 <a
-                    href="{% url 'admin_users' %}"
+                    href="{% url 'admin_panel:admin_users' %}"
                     class="btn-close"
                 ></a>
 
@@ -225,7 +225,7 @@
 
             <form
                 method="post"
-                action="{% url 'admin_user_edit' edit_user.pk %}"
+                action="{% url 'admin_panel:admin_user_edit' edit_user.pk %}"
             >
 
                 {% csrf_token %}
@@ -352,7 +352,7 @@
                 <div class="modal-footer">
 
                     <a
-                        href="{% url 'admin_users' %}"
+                        href="{% url 'admin_panel:admin_users' %}"
                         class="btn btn-outline-secondary"
                     >
                         İptal
@@ -514,7 +514,7 @@
 
                     const response =
                         await fetch(
-                            `/admin-panel/users/${userId}/delete/`,
+                            `/panel/users/${userId}/delete/`,
                             {
                                 method: 'POST',
                                 headers: {
