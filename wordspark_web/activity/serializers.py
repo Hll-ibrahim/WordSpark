@@ -1,7 +1,7 @@
 from rest_framework import serializers
 
-from .models import FavoriteDeck,FavoriteCard
-
+from .models import FavoriteDeck, FavoriteCard
+from .models import UserDeckProgress, UserCardProgress, LearningActivity, StudySession
 
 class FavoriteDeckSerializer(serializers.ModelSerializer):
     class Meta:
@@ -64,3 +64,35 @@ class FavoriteCardSerializer(serializers.ModelSerializer):
         read_only_fields = [
             'user',
         ]
+
+class UserDeckProgressSerializer(serializers.ModelSerializer):
+    deck_title = serializers.CharField(source='deck.title', read_only=True)
+
+    class Meta:
+        model = UserDeckProgress
+        fields = ['id', 'user', 'deck', 'deck_title', 'total_study_time', 'last_studied_at']
+        read_only_fields = ['user']
+
+class UserCardProgressSerializer(serializers.ModelSerializer):
+    card_front = serializers.CharField(source='card.front', read_only=True)
+
+    class Meta:
+        model = UserCardProgress
+        fields = ['id', 'user', 'card', 'card_front', 'repetition_level', 'next_review_at', 'repetition_count', 'last_studied_at']
+        read_only_fields = ['user']
+
+class LearningActivitySerializer(serializers.ModelSerializer):
+    deck_title = serializers.CharField(source='deck.title', read_only=True)
+
+    class Meta:
+        model = LearningActivity
+        fields = ['id', 'user', 'activity_type', 'deck', 'deck_title', 'activity_at', 'details']
+        read_only_fields = ['user', 'activity_at']
+
+class StudySessionSerializer(serializers.ModelSerializer):
+    deck_title = serializers.CharField(source='deck.title', read_only=True)
+
+    class Meta:
+        model = StudySession
+        fields = ['id', 'user', 'deck', 'deck_title', 'duration_minutes', 'duration_seconds', 'success_rate', 'cards_learned', 'created_at']
+        read_only_fields = ['user', 'created_at']
