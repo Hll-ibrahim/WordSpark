@@ -223,7 +223,7 @@
 
         try {
             const response = await fetch(
-                `/api/cards/${cardId}/favorite/`,
+                `/api/card/cards/${cardId}/favorite/`,
                 {
                     method: 'POST',
                     headers: {
@@ -262,7 +262,7 @@
   document.getElementById('confirmDeleteCardBtn').addEventListener('click', async function() {
     const cardId = document.getElementById('deleteCardId').value;
     try {
-      const response = await fetch(`/api/cards/${cardId}/`, {
+      const response = await fetch(`/api/card/cards/${cardId}/`, {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
@@ -283,7 +283,7 @@
 
   async function editCard(cardId) {
     try {
-      const response = await fetch(`/api/cards/${cardId}/`);
+      const response = await fetch(`/api/card/cards/${cardId}/`);
       if (!response.ok) throw new Error('Kart verisi çekilemedi');
       const data = await response.json();
       
@@ -313,7 +313,7 @@
     };
 
     try {
-      const response = await fetch(`/api/cards/${cardId}/`, {
+      const response = await fetch(`/api/card/cards/${cardId}/`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',

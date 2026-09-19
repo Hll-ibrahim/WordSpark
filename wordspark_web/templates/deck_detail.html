@@ -182,7 +182,7 @@ document.addEventListener('DOMContentLoaded', function () {
         try {
 
             const response = await fetch(
-                `/api/cards/${cardId}/favorite/`,
+                `/api/card/cards/${cardId}/favorite/`,
                 {
                     method: 'POST',
                     headers: {
@@ -266,7 +266,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         try {
             const response = await fetch(
-                `/api/decks/${deckId}/favorite/`,
+                `/api/card/decks/${deckId}/favorite/`,
                 {
                     method: 'POST',
                     headers: {

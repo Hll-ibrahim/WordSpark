@@ -309,7 +309,7 @@ document.addEventListener('DOMContentLoaded', function () {
         try {
 
             const response =
-                await fetch('/api/favorite-decks/');
+                await fetch('/api/activity/favorite-decks/');
 
             if (!response.ok) {
                 throw new Error(
@@ -347,7 +347,7 @@ document.addEventListener('DOMContentLoaded', function () {
         try {
 
             const response =
-                await fetch('/api/favorite-cards/');
+                await fetch('/api/activity/favorite-cards/');
 
             if (!response.ok) {
                 throw new Error(
@@ -383,7 +383,7 @@ document.addEventListener('DOMContentLoaded', function () {
         try {
 
             const response = await fetch(
-                `/api/favorite-decks/${favoriteId}/`,
+                `/api/activity/favorite-decks/${favoriteId}/`,
                 {
                     method: 'DELETE',
                     headers: {
@@ -424,7 +424,7 @@ document.addEventListener('DOMContentLoaded', function () {
         try {
 
             const response = await fetch(
-                `/api/favorite-cards/${favoriteId}/`,
+                `/api/activity/favorite-cards/${favoriteId}/`,
                 {
                     method: 'DELETE',
                     headers: {

@@ -89,9 +89,10 @@ class UserLoginView(LoginView):
     authentication_form = LoginForm
     redirect_authenticated_user = True
 
+
     def get_success_url(self):
         if self.request.user.is_superuser:
-            return reverse_lazy('admin_dashboard')
+           return reverse_lazy('admin_dashboard')
         return super().get_success_url()
 
     # HATA AYIKLAMA İÇİN GEÇİCİ OLARAK EKLENEN METOT

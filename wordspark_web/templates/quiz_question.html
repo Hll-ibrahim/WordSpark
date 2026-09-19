@@ -58,7 +58,7 @@
 
   async function startQuiz() {
     try {
-      const response = await fetch('/quizzes/start-quiz/', {
+      const response = await fetch('/api/card/quizzes/start-quiz/', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -114,7 +114,7 @@
         btn.innerHTML = `<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span> Kontrol ediliyor...`;
 
         try {
-          const response = await fetch(`/api/quizzes/${quizData.id}/answer/`, {
+          const response = await fetch(`/api/card/quizzes/${quizData.id}/answer/`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -172,7 +172,7 @@
 
   async function completeQuiz() {
     try {
-      const response = await fetch(`/api/quizzes/${quizData.id}/complete/`, {
+      const response = await fetch(`/api/card/quizzes/${quizData.id}/complete/`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

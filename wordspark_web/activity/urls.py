@@ -1,10 +1,10 @@
 from . import views
 from django.urls import path
 from .views import (
+    activity_detail_view,
     favorites_view,
-    save_progress_view,
     progress_view,
-    activity_detail_view
+    save_progress_view,
 )
 app_name='activity'
 

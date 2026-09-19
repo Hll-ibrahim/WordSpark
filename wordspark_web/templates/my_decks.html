@@ -181,7 +181,7 @@
   document.getElementById('confirmDeleteBtn').addEventListener('click', async function() {
     const deckId = document.getElementById('deleteDeckId').value;
     try {
-      const response = await fetch(`/api/decks/${deckId}/`, {
+      const response = await fetch(`/api/card/decks/${deckId}/`, {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
@@ -219,7 +219,7 @@
 
   async function editDeck(deckId) {
   try {
-    const response = await fetch(`/api/decks/${deckId}/`);
+    const response = await fetch(`/api/card/decks/${deckId}/`);
     if (!response.ok) throw new Error('Veri çekilemedi');
     const data = await response.json();
     
@@ -281,7 +281,7 @@
     };
 
     try {
-      const response = await fetch(`/api/decks/${deckId}/`, {
+      const response = await fetch(`/api/card/decks/${deckId}/`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -328,7 +328,7 @@
 
         try {
             const response = await fetch(
-                `/api/decks/${deckId}/favorite/`,
+                `/api/card/decks/${deckId}/favorite/`,
                 {
                     method: 'POST',
                     headers: {

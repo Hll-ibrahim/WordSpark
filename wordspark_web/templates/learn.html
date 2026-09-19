@@ -156,7 +156,7 @@ document.querySelectorAll('.favorite-deck-btn').forEach(button => {
 
         try {
             const response = await fetch(
-                `/api/decks/${deckId}/favorite/`,
+                `/api/card/decks/${deckId}/favorite/`,
                 {
                     method: 'POST',
                     headers: {
