@@ -26,13 +26,15 @@
   <h5 class="fw-bold mb-3 text-dark" id="list-title">Tüm Desteler</h5>
 
   <div class="row">
-    <div class="col-12 col-lg-9" id="learn-decks-container">
+    <div class="col-12" id="learn-decks-container">
       
       {% for deck in decks %}
       <div class="card shadow-none border mb-3 deck-item" 
            data-category="{{ deck.category.name|lower|default:'' }}"
            data-difficulty="{{ deck.difficulty_level|lower }}"
-           data-creator="{% if deck.creator == request.user %}me{% else %}other{% endif %}">
+           data-creator="{% if deck.creator == request.user %}me{% else %}other{% endif %}"
+           onclick="window.location.href='{% url 'card:deck_detail' deck.id %}';"
+           style="cursor: pointer;">
         <div class="card-body d-flex justify-content-between align-items-center p-3">
           <div class="d-flex align-items-center">
             <div class="me-3">
@@ -53,13 +55,9 @@
             >
               <i class="bx {% if deck.is_favorited %}bxs-heart text-dark{% else %}bx-heart text-muted{% endif %} fs-4"></i>
             </button>
-
-            <a
-              href="{% url 'card:deck_detail' deck.id %}"
-              class="btn btn-secondary rounded-pill btn-sm px-4"
-            >
-              İncele &rarr;
-            </a>
+            
+            <!-- İncele butonu buradan kaldırıldı -->
+            
           </div>
         </div>
       </div>
@@ -149,7 +147,9 @@ function getCookie(name) {
   searchInput.addEventListener('input', applyFilters);
 
 document.querySelectorAll('.favorite-deck-btn').forEach(button => {
-    button.addEventListener('click', async function () {
+    button.addEventListener('click', async function (e) {
+        
+        e.stopPropagation();
 
         const deckId = this.dataset.deckId;
         const icon = this.querySelector('i');
@@ -172,23 +172,17 @@ document.querySelectorAll('.favorite-deck-btn').forEach(button => {
             const data = await response.json();
 
             if (data.is_favorited) {
-
                 icon.classList.remove('bx-heart', 'text-muted');
                 icon.classList.add('bxs-heart', 'text-dark');
-
             } else {
-
                 icon.classList.remove('bxs-heart', 'text-dark');
                 icon.classList.add('bx-heart', 'text-muted');
-
             }
         } catch (error) {
-
             console.error('Favori deste hatası:', error);
             alert('Favori işlemi sırasında bir hata oluştu.');
         }
     });
-
 });
 </script>
 {% endblock %}

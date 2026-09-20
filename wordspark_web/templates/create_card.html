@@ -4,12 +4,17 @@
 {% block content %}
 <div class="container-xxl flex-grow-1 container-p-y">
   
-  <div class="mb-4">
-    <h3 class="fw-bold text-dark mb-1">Kartlar ({{ deck.title|default:"Desteye Yeni Kart Ekle" }})</h3>
-    <p class="text-muted mb-4">Bu desteye yeni kelimeler ve anlamlarını ekleyin.</p>
+  <div class="d-flex align-items-center mb-4 mt-2">
+    <a href="/my-decks/" class="btn border shadow-none rounded-circle d-flex justify-content-center align-items-center me-3 p-0" style="width: 42px; height: 42px; background-color: #fff; text-decoration: none;">
+      <i class="bx bx-arrow-back fs-4 text-dark"></i>
+    </a>
+    <div>
+      <h3 class="fw-bold text-dark mb-0">Kartlar ({{ deck.title|default:"Desteye Yeni Kart Ekle" }})</h3>
+      <p class="text-muted mb-0 mt-1">Bu desteye yeni kelimeler ve anlamlarını ekleyin.</p>
+    </div>
   </div>
 
-  <div class="row mb-4">
+  <div class="row mb-4 mt-2">
     <div class="col-12 col-md-6 mb-3 mb-md-0">
       <div class="card bg-light border-0 h-100 p-3" style="border-radius: 16px;">
         <h6 class="fw-bold mb-2">+ Manuel Kart Ekle</h6>
@@ -31,9 +36,7 @@
         <h6 class="fw-bold mb-4">Yeni Kart</h6>
         
         <div class="row align-items-center">
-          
           <div class="col-12 col-md-9">
-            
             <div class="mb-3">
               <label class="text-muted small mb-1 fw-semibold">Ön Yüz</label>
               <input type="text" name="front" class="form-control bg-white border py-2" placeholder="İngilizce kelime..." style="border-radius: 12px; border-color: #d9dee3;" required>
@@ -53,7 +56,6 @@
               <label class="text-muted small mb-1 fw-semibold">Etiket</label>
               <input type="text" name="tag" class="form-control bg-white border py-2" placeholder="Örn: Meyve, Fiil..." style="border-radius: 12px; border-color: #d9dee3;">
             </div>
-
           </div>
           
           <div class="col-12 col-md-3 text-center mt-4 mt-md-0 d-flex align-items-center">
@@ -61,9 +63,7 @@
               + Kart Ekle
             </button>
           </div>
-
         </div>
-
       </div>
     </div>
   </form>
@@ -74,7 +74,6 @@
       
       {% for card in cards %}
       <div class="row align-items-center mb-3 border-bottom pb-2" id="card-row-{{ card.id }}">
-
         <div class="col-5 text-dark fs-5">
             {{ card.front }}
         </div>
@@ -84,50 +83,28 @@
         </div>
 
         <div class="col-3 text-end d-flex justify-content-end align-items-center">
-
             <button
                 type="button"
                 class="btn p-0 border-0 bg-transparent favorite-card-btn me-3"
                 data-card-id="{{ card.id }}"
                 title="{% if card.is_favorited %}Favorilerden çıkar{% else %}Favorilere ekle{% endif %}"
             >
-                <i
-                    class="bx {% if card.is_favorited %}bxs-heart text-dark{% else %}bx-heart text-muted{% endif %} fs-4"
-                ></i>
+                <i class="bx {% if card.is_favorited %}bxs-heart text-dark{% else %}bx-heart text-muted{% endif %} fs-4"></i>
             </button>
 
             <div class="dropdown">
-                <button
-                    class="btn p-0 text-dark border-0 bg-transparent shadow-none"
-                    type="button"
-                    data-bs-toggle="dropdown"
-                    aria-haspopup="true"
-                    aria-expanded="false"
-                >
+                <button class="btn p-0 text-dark border-0 bg-transparent shadow-none" type="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                     <i class="bx bx-dots-vertical-rounded fs-4"></i>
                 </button>
-
                 <div class="dropdown-menu dropdown-menu-end">
-
-                    <a
-                        class="dropdown-item"
-                        href="javascript:void(0);"
-                        onclick="editCard({{ card.id }})"
-                    >
+                    <a class="dropdown-item" href="javascript:void(0);" onclick="editCard({{ card.id }})">
                         <i class="bx bx-edit-alt me-1"></i> Düzenle
                     </a>
-
-                    <a
-                        class="dropdown-item text-danger"
-                        href="javascript:void(0);"
-                        onclick="openDeleteCardModal({{ card.id }})"
-                    >
+                    <a class="dropdown-item text-danger" href="javascript:void(0);" onclick="openDeleteCardModal({{ card.id }})">
                         <i class="bx bx-trash me-1"></i> Sil
                     </a>
-
                 </div>
             </div>
-
         </div>
       </div>
       {% empty %}
@@ -213,6 +190,7 @@
     }
     return cookieValue;
   }
+  
   document.querySelectorAll('.favorite-card-btn').forEach(button => {
     button.addEventListener('click', async function (event) {
         event.preventDefault();
