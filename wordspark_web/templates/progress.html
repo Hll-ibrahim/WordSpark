@@ -63,7 +63,7 @@
             <li class="d-flex justify-content-between mb-2"><span class="text-dark">Perşembe</span> <span class="fw-bold">{{ weekly_minutes.3 }} dk {{ weekly_seconds.3 }} s</span></li>
             <li class="d-flex justify-content-between mb-2"><span class="text-dark">Cuma</span> <span class="fw-bold">{{ weekly_minutes.4 }} dk {{ weekly_seconds.4 }} s</span></li>
             <li class="d-flex justify-content-between mb-2"><span class="text-dark">Cumartesi</span> <span class="fw-bold">{{ weekly_minutes.5 }} dk {{ weekly_seconds.5 }} s</span></li>
-            <li class="d-flex justify-content-between"><span class="text-dark">Pazar</span> <span class="fw-bold">{{ weekly_minutes.6 }} dk</span></li>
+            <li class="d-flex justify-content-between"><span class="text-dark">Pazar</span> <span class="fw-bold">{{ weekly_minutes.6 }} dk{{ weekly_seconds.6 }} s</span></li>
           </ul>
         </div>
         
@@ -152,7 +152,7 @@
   document.addEventListener("DOMContentLoaded", function() {
     
     const activityCtx = document.getElementById('activityChart').getContext('2d');
-    const chartData = {{ weekly_minutes }};
+    const chartData = {{ weekly_chart_data }};
     
     new Chart(activityCtx, {
       type: 'bar',

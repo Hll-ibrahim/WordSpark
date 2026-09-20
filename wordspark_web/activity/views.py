@@ -20,10 +20,6 @@ from .serializers import (
     FavoriteDeckSerializer, FavoriteDeckListSerializer, 
     FavoriteCardSerializer, FavoriteCardListSerializer
 )
-
-
-# Create your views here.
-
 class FavoriteDeckViewSet(ListModelMixin, CreateModelMixin, DestroyModelMixin, viewsets.GenericViewSet):
     serializer_class = FavoriteDeckSerializer
     permission_classes = [IsAuthenticated]
@@ -68,7 +64,6 @@ class FavoriteCardViewSet(ListModelMixin, CreateModelMixin, DestroyModelMixin, v
 @login_required
 def favorites_view(request):
     return render(request, 'favorites.html')
-
 @login_required
 def save_progress_view(request, card_id):
     if request.method == 'POST':
@@ -85,13 +80,17 @@ def save_progress_view(request, card_id):
             else:
                 progress.repetition_level = 0
             progress.save()
+            
             start_time = request.session.get('learning_start_time')
-            duration_minutes = 0
             duration_seconds = 0
             if start_time:
                 duration_seconds = time.time() - start_time
                 duration_seconds = max(1, int(duration_seconds))
-                duration_minutes = int(duration_seconds // 60)
+
+                request.session['learning_start_time'] = time.time()
+                
+            duration_minutes = duration_seconds // 60
+
             StudySession.objects.create(
                 user=request.user,
                 deck=card.deck,
@@ -100,16 +99,15 @@ def save_progress_view(request, card_id):
                 success_rate=100.0 if is_known else 0.0,
                 cards_learned=1 if is_known else 0
             )
-            request.session.pop('learning_start_time', time.time())
 
             return JsonResponse({'status': 'success', 'level': progress.repetition_level})
     return JsonResponse({'status': 'error'}, status=400)
-
 
 @login_required
 def progress_view(request):
     user = request.user
     sessions = StudySession.objects.filter(user=user)
+    quizzes = Quiz.objects.filter(user=user, completed_at__isnull=False)
 
     learned_decks_count = sessions.values('deck').distinct().count()
     avg_success = sessions.aggregate(Avg('success_rate'))['success_rate__avg'] or 0
@@ -120,46 +118,74 @@ def progress_view(request):
     
     start_of_week = today_date - timedelta(days=today_date.weekday())
 
-    weekly_minutes = [0, 0, 0, 0, 0, 0, 0]
-    weekly_seconds = [0, 0, 0, 0, 0, 0, 0]
-    total_minutes = 0
-    total_seconds = 0
+    weekly_total_seconds = [0, 0, 0, 0, 0, 0, 0]
+    total_seconds_all = 0
 
-    sessions_seconds=[0] * sessions.count()
-    i=0
+    # Süre Hesaplamaları
     for session in sessions:
         session_local = session.created_at.astimezone(istanbul_tz).date()
-        duration = session.duration_minutes if session.duration_minutes is not None else 0
-        duration_seconds = session.duration_seconds if session.duration_seconds is not None else 0
-
-        if duration > 5:
-            duration = 5
-            
-        total_minutes += duration
-        total_seconds += duration_seconds
-
+        duration_seconds = session.duration_seconds if session.duration_seconds else 0
+        if duration_seconds > 300:
+            duration_seconds = 300
+        total_seconds_all += duration_seconds
         delta_days = (session_local - start_of_week).days
         if 0 <= delta_days < 7:
-            weekly_minutes[delta_days] += duration
-            weekly_seconds[delta_days] += duration_seconds
-
-        sessions_seconds[i] = duration_seconds
-        i+=1
+            weekly_total_seconds[delta_days] += duration_seconds
             
-    total_hours = total_minutes // 60
-    remaining_minutes = total_minutes % 60
-    remaining_seconds = total_seconds % 60
+    for quiz in quizzes:
+        quiz_local = quiz.completed_at.astimezone(istanbul_tz).date()
+        duration_seconds = int((quiz.completed_at - quiz.created_at).total_seconds())
+        if duration_seconds > 300:
+            duration_seconds = 300
+        elif duration_seconds < 0:
+            duration_seconds = 0
+        total_seconds_all += duration_seconds
+        delta_days = (quiz_local - start_of_week).days
+        if 0 <= delta_days < 7:
+            weekly_total_seconds[delta_days] += duration_seconds
 
-    ordered_sessions = sessions.select_related('deck').order_by('created_at')
+    total_hours = total_seconds_all // 3600
+    remaining_minutes = (total_seconds_all % 3600) // 60
+    remaining_seconds = total_seconds_all % 60
+
+    weekly_minutes = [int(s // 60) for s in weekly_total_seconds]
+    weekly_seconds = [int(s % 60) for s in weekly_total_seconds]
+    weekly_chart_data = [round(s / 60.0, 2) for s in weekly_total_seconds]
+    activity_history = []
     
+    # 1. Kart çalışma (bildim/bilemedim) başarılarını listeye ekliyoruz
+    for session in sessions.select_related('deck'):
+        if session.success_rate is not None:
+            activity_history.append({
+                'deck_title': session.deck.title,
+                'created_at': session.created_at,
+                'success_rate': session.success_rate
+            })
+
+    # 2. Quiz başarılarını hesaplayıp AYNI listeye ekliyoruz
+    for q in quizzes.select_related('deck'):
+        correct_count = q.answers.filter(is_correct=True).count()
+        wrong_count = q.answers.filter(is_correct=False).count()
+        q_total = q.total_questions if q.total_questions > 0 else (correct_count + wrong_count)
+        q_success = (correct_count / q_total * 100) if q_total > 0 else 0
+        
+        activity_history.append({
+            'deck_title': q.deck.title,
+            'created_at': q.created_at,
+            'success_rate': q_success
+        })
+
+    # 3. Her iki veriyi kronolojik olarak (eskiden yeniye) sıralıyoruz
+    activity_history.sort(key=lambda x: x['created_at'])
+
     deck_progress = defaultdict(list)
     max_sessions = 0
 
-    for session in ordered_sessions:
-        if session.success_rate and session.success_rate > 0:
-            deck_title = session.deck.title
-            deck_progress[deck_title].append(session.success_rate)
+    for act in activity_history:
+        # > 0 kuralını sildik! Artık 0'lar (bilemediğin anlar) da grafiğe düşecek.
+        deck_progress[act['deck_title']].append(act['success_rate'])
 
+    # Sadece son 15 aktiviteyi grafiğe basıyoruz
     for deck in deck_progress:
         deck_progress[deck] = deck_progress[deck][-15:]
 
@@ -168,7 +194,6 @@ def progress_view(request):
             max_sessions = len(rates)
             
     chart_labels = [f"{i+1}. Çalışma" for i in range(max_sessions)]
-
     recent_activities_qs = sessions.select_related('deck').order_by('-created_at')
     recent_activities = []
     seen_decks = set()
@@ -216,30 +241,21 @@ def progress_view(request):
         'remaining_seconds': remaining_seconds,
         'weekly_minutes': weekly_minutes,
         'weekly_seconds': weekly_seconds,
+        'weekly_chart_data': weekly_chart_data,  
         'recent_activities': recent_activities,
     }
     
     return render(request, 'progress.html', context)
+
 @login_required
 def activity_detail_view(request, activity_id):
     deck = get_object_or_404(Deck, id=activity_id)
 
-    sessions = StudySession.objects.filter(
-        user=request.user,
-        deck=deck
-    ).order_by('-created_at')
-
+    # 1. Sadece çalışılan kart sayısını alıyoruz
+    sessions = StudySession.objects.filter(user=request.user, deck=deck)
     total_cards_learned = sum(session.cards_learned for session in sessions)
     
-    total_duration_seconds = sum(
-        session.duration_seconds if session.duration_seconds else 0 for session in sessions
-    )
-
-    total_duration_minutes = total_duration_seconds // 60
-
-    if total_duration_seconds > 0 and total_duration_minutes == 0:
-        total_duration_minutes = 1
-
+    # 2. QUIZ VERİLERİ VE SÜRELERİ 
     quizzes = Quiz.objects.filter(
         user=request.user,
         deck=deck
@@ -248,8 +264,17 @@ def activity_detail_view(request, activity_id):
     quiz_history = []
     total_success_sum = 0
     quiz_count = quizzes.count()
+    quiz_duration_seconds = 0
 
     for q in quizzes:
+        if q.completed_at:
+            q_duration = int((q.completed_at - q.created_at).total_seconds())
+            if q_duration > 300:
+                q_duration = 300
+            elif q_duration < 0:
+                q_duration = 0
+            quiz_duration_seconds += q_duration
+
         correct_count = q.answers.filter(is_correct=True).count()
         wrong_count = q.answers.filter(is_correct=False).count()
 
@@ -264,14 +289,14 @@ def activity_detail_view(request, activity_id):
             'total': q_total
         })
 
-    avg_success = round(
-        total_success_sum / quiz_count, 1
-    ) if quiz_count > 0 else 0
+    avg_success = round(total_success_sum / quiz_count, 1) if quiz_count > 0 else 0
 
     session_summary = {
         'deck': deck,
         'cards_learned': total_cards_learned,
-        'duration_minutes': total_duration_minutes,
+        # Sadece quiz süresini ekrana gönderiyoruz
+        'duration_minutes': quiz_duration_seconds // 60,
+        'duration_seconds': quiz_duration_seconds % 60,
     }
 
     context = {
@@ -281,4 +306,3 @@ def activity_detail_view(request, activity_id):
     }
 
     return render(request, 'activity_detail.html', context)
-

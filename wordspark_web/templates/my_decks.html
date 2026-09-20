@@ -327,7 +327,6 @@
         const icon = this.querySelector('i');
 
         try {
-            // BURASI DÜZELTİLDİ: /api/activity/ yerine /api/card/ yapıldı
             const response = await fetch(
                 `/api/card/decks/${deckId}/favorite/`,
                 {

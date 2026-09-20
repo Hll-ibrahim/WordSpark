@@ -256,6 +256,82 @@ class QuizViewSet(viewsets.ModelViewSet):
         }, status=status.HTTP_200_OK)
         
         
+    @action(detail=True, methods=['post'], url_path='answer')
+    def answer(self, request, pk=None):
+        quiz = self.get_object()
+        question_id = request.data.get('question_id')
+        user_answer = request.data.get('user_answer')
+
+        if not question_id or user_answer is None:
+            return Response({'detail': 'question_id and user_answer are required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            question = quiz.questions.get(id=question_id)
+        except QuizQuestion.DoesNotExist:
+            return Response({'detail': 'Question not found in this quiz.'}, status=status.HTTP_404_NOT_FOUND)
+
+        if QuizAnswer.objects.filter(quiz=quiz, question=question).exists():
+            return Response({'detail': 'This question has already been answered.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        is_correct = (user_answer.strip().lower() == question.correct_answer.strip().lower())
+        answer = QuizAnswer.objects.create(quiz=quiz, question=question, user_answer=user_answer, is_correct=is_correct)
+
+        return Response({
+            'question_id': question.id,
+            'user_answer': user_answer,
+            'correct_answer': question.correct_answer,
+            'is_correct': is_correct,
+            'answer_id': answer.id,
+        }, status=status.HTTP_201_CREATED)
+        
+    @action(detail=True, methods=['post'], url_path='complete')
+    def complete(self, request, pk=None):
+        quiz = self.get_object()
+
+        if quiz.completed_at is not None:
+            return Response({'detail': 'Quiz is already completed.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        answered_count = QuizAnswer.objects.filter(quiz=quiz).count()
+        if answered_count < quiz.total_questions:
+            return Response({
+                'detail': 'All questions must be answered before completing the quiz.',
+                'answered_count': answered_count,
+                'total_questions': quiz.total_questions,
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        correct_count = QuizAnswer.objects.filter(quiz=quiz, is_correct=True).count()
+        total_questions = quiz.total_questions
+        wrong_count = total_questions - correct_count
+        success_rate = ((correct_count / total_questions) * 100 if total_questions > 0 else 0)
+        completion_time = timezone.now()
+
+        quiz.completed_at = completion_time
+        quiz.save(update_fields=['completed_at'])
+
+        # Activity kaydı at
+        LearningActivity.objects.create(
+            user=request.user,
+            activity_type='quiz_completed',
+            deck=quiz.deck,
+            details={
+                'quiz_id': quiz.id,
+                'total_questions': total_questions,
+                'correct_count': correct_count,
+                'wrong_count': wrong_count,
+                'success_rate': round(success_rate, 2),
+            }
+        )
+
+        return Response({
+            'quiz_id': quiz.id,
+            'total_questions': total_questions,
+            'correct_count': correct_count,
+            'wrong_count': wrong_count,
+            'success_rate': round(success_rate, 2),
+            'completed_at': quiz.completed_at,
+        }, status=status.HTTP_200_OK)
+        
+        
 from rest_framework.views import APIView
 from django.db.models import F
 

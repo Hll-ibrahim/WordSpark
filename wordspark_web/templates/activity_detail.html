@@ -14,7 +14,6 @@
     </div>
   </div>
 
-  <!-- EKLENEN KISIM: GRAFİK ALANI (Tam Genişlik) -->
   <div class="card shadow-none border mb-4" style="border-radius: 16px;">
     <div class="card-body p-4">
       <h6 class="fw-bold mb-4 text-dark">Başarı İlerlemesi (Quiz Geçmişi)</h6>
@@ -23,7 +22,6 @@
       </div>
     </div>
   </div>
-  <!-- GRAFİK ALANI SONU -->
 
   <div class="row mb-4 g-4">
     <div class="col-md-4">
@@ -46,7 +44,7 @@
       <div class="card shadow-none border h-100" style="border-radius: 16px;">
         <div class="card-body py-4">
           <h6 class="text-muted text-uppercase fw-bold mb-2">Çalışma Süresi</h6>
-          <h2 class="fw-bold text-info mb-0">{{ session.duration_minutes }} dk</h2>
+          <h2 class="fw-bold text-info mb-0 fs-3">{{ session.duration_minutes }} <span class="fs-6 text-muted">dk</span> {{ session.duration_seconds }} <span class="fs-6 text-muted">sn</span></h2>
         </div>
       </div>
     </div>
@@ -104,7 +102,6 @@
 
 </div>
 
-<!-- EKLENEN KISIM: CHART.JS SCRIPT -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
   document.addEventListener("DOMContentLoaded", function() {
@@ -175,5 +172,4 @@
     });
   });
 </script>
-<!-- SCRIPT SONU -->
 {% endblock %}
