@@ -1,17 +1,21 @@
 import 'dart:convert';
-import 'package:http/http.dart' as http;
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
+
 import '../core/api_constants.dart';
 
 class AuthService {
   final _storage = const FlutterSecureStorage();
 
-  // 1. Giriş yapıp token'ı güvenli depoya kaydeder
+  // GİRİŞ
   Future<bool> login(String username, String password) async {
     try {
       final response = await http.post(
         Uri.parse(ApiConstants.login),
-        headers: {"Content-Type": "application/json"},
+        headers: {
+          "Content-Type": "application/json",
+        },
         body: jsonEncode({
           "username": username,
           "password": password,
@@ -20,24 +24,222 @@ class AuthService {
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
-        await _storage.write(key: 'auth_token', value: data['access']);
+
+        await _storage.write(
+          key: 'access_token',
+          value: data['access'],
+        );
+
+        await _storage.write(
+          key: 'refresh_token',
+          value: data['refresh'],
+        );
+
         return true;
-      } else {
-        print("Giriş başarısız. Durum kodu: ${response.statusCode}");
-        return false;
       }
+
+      print("Giriş başarısız: ${response.statusCode}");
+      print(response.body);
+
+      return false;
     } catch (e) {
-      print("Bağlantı hatası: $e");
+      print("Giriş bağlantı hatası: $e");
       return false;
     }
   }
-  // 2. Cihazda kayıtlı token var mı diye okur 
-  Future<String?> getToken() async {
-    return await _storage.read(key: 'auth_token');
-  }
+  // KAYIT
+  Future<bool> register(
+    String username,
+    String email,
+    String password,
+  ) async {
+    try {
+      final response = await http.post(
+        Uri.parse(ApiConstants.register),
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: jsonEncode({
+          "username": username,
+          "email": email,
+          "password": password,
+        }),
+      );
 
-  // 3. Çıkış yapıldığında token'ı cihazdan siler
+      if (response.statusCode == 201) {
+        return true;
+      }
+
+      print("Kayıt başarısız: ${response.statusCode}");
+      print(response.body);
+
+      return false;
+    } catch (e) {
+      print("Kayıt bağlantı hatası: $e");
+      return false;
+    }
+  }
+  // E-POSTA DOĞRULAMA
+  Future<bool> verifyEmail(
+    String email,
+    String code,
+  ) async {
+    try {
+      final response = await http.post(
+        Uri.parse(ApiConstants.verifyEmail),
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: jsonEncode({
+          "email": email,
+          "code": code,
+        }),
+      );
+
+      if (response.statusCode == 200) {
+        return true;
+      }
+
+      print("Doğrulama başarısız: ${response.statusCode}");
+      print(response.body);
+
+      return false;
+    } catch (e) {
+      print("Doğrulama bağlantı hatası: $e");
+      return false;
+    }
+  }
+  // ACCESS TOKEN YENİLEME
+  Future<bool> refreshToken() async {
+    try {
+      final refreshToken = await _storage.read(
+        key: 'refresh_token',
+      );
+
+      if (refreshToken == null) {
+        return false;
+      }
+
+      final response = await http.post(
+        Uri.parse(ApiConstants.refreshToken),
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: jsonEncode({
+          "refresh": refreshToken,
+        }),
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+
+        await _storage.write(
+          key: 'access_token',
+          value: data['access'],
+        );
+
+        return true;
+      }
+
+      return false;
+    } catch (e) {
+      print("Token yenileme hatası: $e");
+      return false;
+    }
+  }
+  // TOKEN AL
+  Future<String?> getToken() async {
+    return await _storage.read(
+      key: 'access_token',
+    );
+  }
+  // AYARLARI GETİR
+  Future<Map<String, dynamic>?> getSettings() async {
+    try {
+      final token = await getToken();
+
+      if (token == null) {
+        return null;
+      }
+
+      final response = await http.get(
+        Uri.parse(ApiConstants.settings),
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer $token",
+        },
+      );
+
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body);
+      }
+
+      print("Ayarlar alınamadı: ${response.statusCode}");
+      print(response.body);
+
+      return null;
+    } catch (e) {
+      print("Ayarlar bağlantı hatası: $e");
+      return null;
+    }
+  }
+  // AYARLARI GÜNCELLE
+  Future<bool> updateSettings({
+    String? theme,
+    bool? studyReminders,
+    bool? quizNotifications,
+    int? transitionDuration,
+  }) async {
+    try {
+      final token = await getToken();
+
+      if (token == null) {
+        return false;
+      }
+
+      final Map<String, dynamic> body = {};
+
+      if (theme != null) {
+        body['theme'] = theme;
+      }
+
+      if (studyReminders != null) {
+        body['study_reminders'] = studyReminders;
+      }
+
+      if (quizNotifications != null) {
+        body['quiz_notifications'] = quizNotifications;
+      }
+
+      if (transitionDuration != null) {
+        body['transition_duration'] = transitionDuration;
+      }
+
+      final response = await http.post(
+        Uri.parse(ApiConstants.settings),
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer $token",
+        },
+        body: jsonEncode(body),
+      );
+
+      if (response.statusCode == 200) {
+        return true;
+      }
+
+      print("Ayarlar güncellenemedi: ${response.statusCode}");
+      print(response.body);
+
+      return false;
+    } catch (e) {
+      print("Ayar güncelleme bağlantı hatası: $e");
+      return false;
+    }
+  }
+  // ÇIKIŞ
   Future<void> logout() async {
-    await _storage.delete(key: 'auth_token');
+    await _storage.delete(key: 'access_token');
+    await _storage.delete(key: 'refresh_token');
   }
 }
