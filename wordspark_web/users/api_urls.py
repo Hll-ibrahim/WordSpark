@@ -3,7 +3,12 @@ from rest_framework_simplejwt.views import (
     TokenObtainPairView,
     TokenRefreshView,
 )
-from .api_views import RegisterAPIView, VerifyEmailAPIView, SettingsAPIView
+from .api_views import (
+    RegisterAPIView, 
+    VerifyEmailAPIView, 
+    SettingsAPIView,
+    PasswordResetRequestAPIView 
+)
 
 app_name = 'users_api'
 
@@ -15,8 +20,9 @@ urlpatterns = [
     # Access token süresi bittiğinde, eldeki Refresh token ile yenisinin alındığı rota.
     path('auth/token/refresh/', TokenRefreshView.as_view(), name='api_token_refresh'),
     
-    # --- KULLANICI İŞLEMLERİ (Sizin Yazdığınız API'ler) ---
+    # --- KULLANICI İŞLEMLERİ 
     path('auth/register/', RegisterAPIView.as_view(), name='api_register'),
     path('auth/verify-email/', VerifyEmailAPIView.as_view(), name='api_verify_email'),
     path('settings/', SettingsAPIView.as_view(), name='api_settings'),
+    path('auth/password-reset/', PasswordResetRequestAPIView.as_view(), name='api_password_reset'),
 ]

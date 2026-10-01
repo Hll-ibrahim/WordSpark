@@ -6,6 +6,9 @@ from django.core.mail import send_mail
 from django.template.loader import render_to_string
 from django.utils import timezone
 from datetime import timedelta
+from django.contrib.auth.tokens import default_token_generator
+from django.utils.http import urlsafe_base64_encode
+from django.utils.encoding import force_bytes
 import secrets
 
 from .models import EmailVerification, User, UserSettings
@@ -111,3 +114,44 @@ class SettingsAPIView(APIView):
         settings_obj.save()
         
         return Response({'message': 'Ayarlarınız başarıyla güncellendi.'}, status=status.HTTP_200_OK)
+    
+class PasswordResetRequestAPIView(APIView):
+    permission_classes = []
+
+    def post(self, request):
+        email = request.data.get('email')
+        if not email:
+            return Response({"error": "E-posta adresi gereklidir."}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            user = User.objects.get(email=email)
+            uid = urlsafe_base64_encode(force_bytes(user.pk))
+            token = default_token_generator.make_token(user)
+            
+            reset_link = f"http://127.0.0.1:8000/users/password-reset/confirm/{uid}/{token}/"
+
+            html_message = render_to_string(
+                'password/password_reset_email.html', 
+                {
+                    'reset_url': reset_link, 
+                    'user': user,
+                    'uid': uid,        
+                    'uidb64': uid,     
+                    'token': token,
+                    'protocol': request.scheme, 
+                    'domain': request.get_host()
+                }
+            )
+
+            send_mail(
+                subject="WordSpark - Şifre Sıfırlama Talebi",
+                message=f"Merhaba,\n\nŞifrenizi sıfırlamak için aşağıdaki bağlantıya tıklayın:\n{reset_link}",
+                from_email=None,
+                recipient_list=[user.email],
+                html_message=html_message, 
+                fail_silently=False,
+            )
+        except User.DoesNotExist:
+            pass
+
+        return Response({"message": "Şifre sıfırlama bağlantısı gönderildi."}, status=status.HTTP_200_OK)

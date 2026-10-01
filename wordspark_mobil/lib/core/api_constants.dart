@@ -1,5 +1,5 @@
 class ApiConstants {
-  static const String baseUrl = "http://10.172.16.81:8000/api";
+  static const String baseUrl = "http://127.0.0.1:8000/api";
 
   static const String login =
       "$baseUrl/users/auth/login/";
@@ -12,6 +12,9 @@ class ApiConstants {
 
   static const String verifyEmail =
       "$baseUrl/users/auth/verify-email/";
+
+  static const String passwordReset = 
+      "$baseUrl/users/auth/password-reset/";
 
   static const String settings =
       "$baseUrl/users/settings/";

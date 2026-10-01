@@ -109,6 +109,19 @@ class AuthService {
       return false;
     }
   }
+  // ŞİFRE SIFIRLAMA
+  Future<bool> sendPasswordResetEmail(String email) async {
+    try {
+      final response = await http.post(
+        Uri.parse(ApiConstants.passwordReset),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'email': email}),
+      );
+      return response.statusCode == 200;
+    } catch (e) {
+      return false;
+    }
+  }
   // ACCESS TOKEN YENİLEME
   Future<bool> refreshToken() async {
     try {
