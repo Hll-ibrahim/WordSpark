@@ -27,7 +27,6 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
 
     try {
       final authService = AuthService();
-      // Dilara'nın yazdığı gerçek API servisini burada çağırıyoruz
       final success = await authService.verifyEmail(widget.email, code); 
 
       if (success && mounted) {
@@ -56,9 +55,6 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
   void _resendCode() async {
     try {
       final authService = AuthService();
-      // Dilara'nın yazdığı yeniden gönderme fonksiyonu (örn: resendVerificationCode)
-      // await authService.resendVerificationCode(widget.email);
-      
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Yeni kod e-posta adresinize gönderildi.')),
@@ -76,7 +72,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA), // Açık gri/mavi arka plan
+      backgroundColor: const Color(0xFFF8F9FA),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -104,7 +100,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
                     style: TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF6B7280), // Grimsi başlık rengi
+                      color: Color(0xFF6B7280), 
                     ),
                   ),
                   const SizedBox(height: 24),
