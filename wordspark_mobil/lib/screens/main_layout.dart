@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import 'profile_screen.dart';
+import 'dashboard_screen.dart';
 
-class DashboardPlaceholder extends StatelessWidget { const DashboardPlaceholder({super.key}); @override Widget build(BuildContext context) => const Center(child: Text('Ana Sayfa (Dashboard) Gelecek')); }
 class FavoritesPlaceholder extends StatelessWidget { const FavoritesPlaceholder({super.key}); @override Widget build(BuildContext context) => const Center(child: Text('Favoriler Gelecek')); }
 class LearnPlaceholder extends StatelessWidget { const LearnPlaceholder({super.key}); @override Widget build(BuildContext context) => const Center(child: Text('Öğren (Kartlar) Gelecek')); }
 class StatsPlaceholder extends StatelessWidget { const StatsPlaceholder({super.key}); @override Widget build(BuildContext context) => const Center(child: Text('İstatistikler Gelecek')); }
-class ProfilePlaceholder extends StatelessWidget { const ProfilePlaceholder({super.key}); @override Widget build(BuildContext context) => const Center(child: Text('Profil Gelecek')); }
 
 class MainLayout extends StatefulWidget {
   const MainLayout({super.key});
@@ -19,7 +18,7 @@ class _MainLayoutState extends State<MainLayout> {
   int _currentIndex = 0;
 
   final List<Widget> _pages = [
-    const DashboardPlaceholder(),
+    const DashboardScreen(),
     const FavoritesPlaceholder(),
     const LearnPlaceholder(),
     const StatsPlaceholder(),
@@ -70,7 +69,7 @@ class _MainLayoutState extends State<MainLayout> {
 
   Widget _buildBottomNavigationBar() {
     return BottomAppBar(
-      color: AppTheme.primaryColor.withOpacity(0.15),
+      color: AppTheme.primaryColor.withValues(alpha: 0.15),
       shape: const CircularNotchedRectangle(),
       notchMargin: 8.0,
       padding: EdgeInsets.zero,
@@ -96,7 +95,7 @@ class _MainLayoutState extends State<MainLayout> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? AppTheme.primaryColor.withOpacity(0.25) : Colors.transparent,
+          color: isSelected ? AppTheme.primaryColor.withValues(alpha: 0.25) : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
         ),
         child: Icon(

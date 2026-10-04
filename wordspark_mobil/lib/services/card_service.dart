@@ -511,6 +511,7 @@ class CardService {
         Uri.parse(ApiConstants.dashboard),
         headers: await _headers(),
       );
+      print('DASHBOARD VERİSİ: ${response.body}');
 
       if (response.statusCode == 200) {
         return jsonDecode(response.body);
