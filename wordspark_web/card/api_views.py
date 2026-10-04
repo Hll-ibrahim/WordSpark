@@ -6,6 +6,8 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework import status
 from django.utils import timezone
+from rest_framework.views import APIView
+from django.db.models import F
 from .models import QuizAnswer, QuizQuestion
 import random
 from .serializers import (
@@ -30,8 +32,6 @@ class DeckViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
 
     def get_serializer_class(self):
-        # Eğer tek bir destenin detayına bakılıyorsa DetailSerializer, 
-        # Liste çekiliyorsa ListSerializer kullanır.
         if self.action == 'retrieve':
             return DeckDetailSerializer
         return DeckListSerializer
@@ -180,7 +180,7 @@ class QuizViewSet(viewsets.ModelViewSet):
             correct_answer = card.back
             options = [correct_answer]
             
-            # Yanlış cevapları seç (doğru cevap hariç)
+            # Yanlış cevapları seç
             wrong_answers = [ans for ans in all_answers if ans != correct_answer]
             
             # En fazla 3 tane yanlış şık seç (eğer destede az kart varsa olanı kadar alır)
@@ -331,16 +331,13 @@ class QuizViewSet(viewsets.ModelViewSet):
             'completed_at': quiz.completed_at,
         }, status=status.HTTP_200_OK)
         
-        
-from rest_framework.views import APIView
-from django.db.models import F
-
 class DashboardAPIView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
         user = request.user
         first_name = user.first_name
+        username = user.username  
         
         learned_card_count = UserCardProgress.objects.filter(user=user, repetition_level__gt=0).values('card_id').distinct().count()
         
@@ -430,16 +427,27 @@ class DashboardAPIView(APIView):
         recent_activities = []
 
         for activity in recent_activities_queryset:
+            base_message = activity_messages.get(activity.activity_type, 'Aktivite gerçekleştirildi')
+            
+            if activity.activity_type == 'quiz_completed' and activity.details:
+                success_rate = activity.details.get('success_rate')
+                if success_rate is not None:
+                    deck_name = activity.deck.title if activity.deck else "Quiz"
+                    base_message = f"{deck_name} %{int(success_rate)} başarı"
+
             recent_activities.append({
                 'activity_type': activity.activity_type,
-                'message': activity_messages.get(activity.activity_type, 'Aktivite gerçekleştirildi'),
+                'message': base_message,
                 'deck_id': activity.deck_id,
                 'deck_title': activity.deck.title if activity.deck else None,
                 'activity_at': activity.activity_at,
             })
 
         return Response({
-            'user': {'first_name': first_name},
+            'user': {
+                'first_name': first_name,
+                'username': username 
+            },
             'statistics': {
                 'completed_decks': completed_deck_count,
                 'learned_cards': learned_card_count,

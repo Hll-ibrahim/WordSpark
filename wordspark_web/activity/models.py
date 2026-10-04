@@ -3,7 +3,6 @@ from django.utils import timezone
 from users.models import User
 from card.models import Deck, Card
 
-
 class UserDeckProgress(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='deck_progress')
     deck = models.ForeignKey(Deck, on_delete=models.CASCADE, related_name='user_progress')

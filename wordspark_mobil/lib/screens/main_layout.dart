@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
+import 'dashboard_screen.dart';
 
-class DashboardPlaceholder extends StatelessWidget { const DashboardPlaceholder({super.key}); @override Widget build(BuildContext context) => const Center(child: Text('Ana Sayfa (Dashboard) Gelecek')); }
 class FavoritesPlaceholder extends StatelessWidget { const FavoritesPlaceholder({super.key}); @override Widget build(BuildContext context) => const Center(child: Text('Favoriler Gelecek')); }
 class LearnPlaceholder extends StatelessWidget { const LearnPlaceholder({super.key}); @override Widget build(BuildContext context) => const Center(child: Text('Öğren (Kartlar) Gelecek')); }
 class StatsPlaceholder extends StatelessWidget { const StatsPlaceholder({super.key}); @override Widget build(BuildContext context) => const Center(child: Text('İstatistikler Gelecek')); }
@@ -18,7 +18,7 @@ class _MainLayoutState extends State<MainLayout> {
   int _currentIndex = 0;
 
   final List<Widget> _pages = [
-    const DashboardPlaceholder(),
+    const DashboardScreen(),
     const FavoritesPlaceholder(),
     const LearnPlaceholder(),
     const StatsPlaceholder(),
