@@ -1,5 +1,5 @@
 import 'dart:convert';
-
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
@@ -196,6 +196,32 @@ class AuthService {
       return null;
     }
   }
+
+  // PROFİL BİLGİLERİNİ GETİR
+  Future<Map<String, dynamic>?> getProfile() async {
+    try {
+      final token = await getToken();
+      if (token == null) return null;
+
+      final response = await http.get(
+        Uri.parse(ApiConstants.getProfile),
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer $token",
+        },
+      );
+
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body);
+      }
+      
+      print("Profil bilgileri alınamadı: ${response.statusCode}");
+      return null;
+    } catch (e) {
+      print("Profil çekme bağlantı hatası: $e");
+      return null;
+    }
+  }
   // AYARLARI GÜNCELLE
   Future<bool> updateSettings({
     String? theme,
@@ -247,6 +273,55 @@ class AuthService {
       return false;
     } catch (e) {
       print("Ayar güncelleme bağlantı hatası: $e");
+      return false;
+    }
+  }
+
+  // Web'deki profili güncellemek için eklendi
+  // Web'deki profili güncellemek için eklendi
+  Future<bool> updateProfile({
+    required String username,
+    required String firstName,
+    required String lastName,
+    dynamic imageFile, 
+  }) async {
+    try {
+      final token = await getToken();
+      if (token == null) return false;
+
+      var request = http.MultipartRequest(
+        'PUT', 
+        Uri.parse('http://127.0.0.1:8000/card/api/profile/update/'),
+      );
+
+      request.headers.addAll({
+        'Authorization': 'Bearer $token',
+      });
+
+      request.fields['username'] = username;
+      request.fields['first_name'] = firstName;
+      request.fields['last_name'] = lastName;
+
+      if (imageFile != null) {
+        if (imageFile is XFile) {
+          request.files.add(
+            await http.MultipartFile.fromPath('profile_image', imageFile.path), // 'avatar' yerine 'profile_image' yapıldı
+          );
+        }
+      }
+
+      var streamedResponse = await request.send();
+      var response = await http.Response.fromStream(streamedResponse);
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        return true;
+      }
+      
+      print("Güncelleme başarısız: ${response.statusCode}");
+      print(response.body);
+      return false;
+    } catch (e) {
+      print("Profil güncellenirken hata: $e");
       return false;
     }
   }

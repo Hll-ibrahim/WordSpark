@@ -1,0 +1,393 @@
+import 'package:flutter/material.dart';
+import '../main.dart'; 
+import '../services/auth_service.dart';
+import 'login_screen.dart';
+import '../widgets/edit_profile_dialog.dart';
+
+class ProfileScreen extends StatefulWidget {
+  const ProfileScreen({super.key});
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  bool _isLoading = true;
+
+  // Gerçek Profil Bilgileri
+  String _displayName = 'Kullanıcı';
+  String _username = '';
+  String _email = 'Yükleniyor...'; 
+  String _firstName = '';
+  String _lastName = '';
+
+  // Varsayılan Ayarlar
+  String _learningLang = 'İngilizce';
+  String _nativeLang = 'Türkçe';
+  String _theme = 'Açık';
+  String _studyReminders = 'ON';
+  String _quizNotifications = 'ON';
+  String _autoCardTransition = 'OFF';
+  String _cardTransitionTime = '5 sn';
+  String _shuffleCards = 'ON';
+  String _soundEffects = 'ON';
+  String _cardPronunciations = 'ON';
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchSettings();
+  }
+
+  // Web'den açılışta hem ayarları hem profil bilgilerini çeker
+  Future<void> _fetchSettings() async {
+    try {
+      final authService = AuthService();
+      
+      final settings = await authService.getSettings();
+      final profile = await authService.getProfile();
+
+      if (mounted) {
+        setState(() {
+          if (profile != null) {
+            _firstName = profile['first_name'] ?? '';
+            _lastName = profile['last_name'] ?? '';
+            _email = profile['email'] ?? '';
+            _username = profile['username'] ?? '';
+            
+            if (_firstName.isNotEmpty || _lastName.isNotEmpty) {
+              _displayName = '$_firstName $_lastName'.trim();
+            } else if (_username.isNotEmpty) {
+              _displayName = _username;
+            }
+          }
+          
+          if (settings != null) {
+            String backendTheme = settings['theme'] ?? 'light';
+            _theme = (backendTheme == 'light') ? 'Açık' : 'Koyu'; 
+            
+            bool reminders = settings['study_reminders'] ?? false;
+            _studyReminders = reminders ? 'ON' : 'OFF';
+
+            bool quizNotif = settings['quiz_notifications'] ?? false;
+            _quizNotifications = quizNotif ? 'ON' : 'OFF';
+          }
+          
+          _isLoading = false; 
+        });
+      }
+    } catch (e) {
+      print("Veriler yüklenirken hata: $e");
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _updateBackendSettings({
+    String? theme,
+    bool? studyReminders,
+    bool? quizNotifications,
+    int? transitionDuration,
+  }) async {
+    final authService = AuthService();
+    await authService.updateSettings(
+      theme: theme,
+      studyReminders: studyReminders,
+      quizNotifications: quizNotifications,
+      transitionDuration: transitionDuration,
+    );
+  }
+
+  void _showComingSoon() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Bu özellik yakında eklenecektir.'),
+        duration: Duration(seconds: 1),
+      ),
+    );
+  }
+
+  void _handleLogout() async {
+    final authService = AuthService();
+    await authService.logout();
+    
+    if (!mounted) return;
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (context) => const LoginScreen()),
+      (Route<dynamic> route) => false,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor, 
+      appBar: AppBar(
+        title: Text(
+          'Profil ve Ayarlar',
+          style: TextStyle(
+            color: Theme.of(context).textTheme.bodyLarge?.color, 
+            fontWeight: FontWeight.bold
+          ),
+        ),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        centerTitle: false,
+        automaticallyImplyLeading: false, 
+      ),
+      body: _isLoading 
+          ? const Center(child: CircularProgressIndicator(color: Color(0xFF6366F1)))
+          : SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildProfileCard(),
+                  const SizedBox(height: 24),
+                  
+                  _buildSettingsCard([
+                    _buildDropdownRow('Öğrenme Dili', _learningLang, ['İngilizce'], (val) {
+                      setState(() => _learningLang = val!);
+                    }),
+                    _buildDivider(),
+                    _buildDropdownRow('Ana Dil', _nativeLang, ['Türkçe', 'İngilizce'], (val) {
+                      setState(() => _nativeLang = val!);
+                    }),
+                  ]),
+                  const SizedBox(height: 24),
+
+                  _buildSectionTitle('Görünüm'),
+                  _buildSettingsCard([
+                    _buildDropdownRow('Tema', _theme, ['Açık', 'Koyu'], (val) {
+                      setState(() => _theme = val!);
+                      
+                      WordSparkApp.setAppTheme(
+                        context, 
+                        val == 'Koyu' ? ThemeMode.dark : ThemeMode.light
+                      );
+
+                      _updateBackendSettings(theme: val == 'Koyu' ? 'dark' : 'light');
+                    }),
+                  ]),
+                  const SizedBox(height: 24),
+
+                  _buildSectionTitle('Bildirimler'),
+                  _buildSettingsCard([
+                    _buildDropdownRow('Çalışma Hatırlatıcıları', _studyReminders, ['ON', 'OFF'], (val) {
+                      setState(() => _studyReminders = val!);
+                      _updateBackendSettings(studyReminders: val == 'ON');
+                    }),
+                    _buildDivider(),
+                    _buildDropdownRow('Quiz Bildirimleri', _quizNotifications, ['ON', 'OFF'], (val) {
+                      setState(() => _quizNotifications = val!);
+                      _updateBackendSettings(quizNotifications: val == 'ON');
+                    }),
+                  ]),
+                  const SizedBox(height: 24),
+
+                  _buildSectionTitle('Çalışma Ayarları'),
+                  _buildSettingsCard([
+                    _buildDropdownRow('Otomatik Kart Geçişi', _autoCardTransition, ['ON', 'OFF'], (val) {
+                      setState(() => _autoCardTransition = val!);
+                    }),
+                    _buildDivider(),
+                    _buildDropdownRow('Kart Geçiş Süresi', _cardTransitionTime, ['3 sn', '5 sn', '10 sn'], (val) {
+                      setState(() => _cardTransitionTime = val!);
+                      int duration = int.parse(val!.split(' ')[0]);
+                      _updateBackendSettings(transitionDuration: duration);
+                    }),
+                    _buildDivider(),
+                    _buildDropdownRow('Kartları Karıştır', _shuffleCards, ['ON', 'OFF'], (val) {
+                      setState(() => _shuffleCards = val!);
+                    }),
+                  ]),
+                  const SizedBox(height: 24),
+
+                  _buildSectionTitle('Ses'),
+                  _buildSettingsCard([
+                    _buildDropdownRow('Ses Efektleri', _soundEffects, ['ON', 'OFF'], (val) {
+                      setState(() => _soundEffects = val!);
+                    }),
+                    _buildDivider(),
+                    _buildDropdownRow('Kart Telaffuzları', _cardPronunciations, ['ON', 'OFF'], (val) {
+                      setState(() => _cardPronunciations = val!);
+                    }),
+                  ]),
+                  const SizedBox(height: 32),
+
+                  _buildActionLink('Şifreyi Değiştir', onTap: _showComingSoon),
+                  _buildActionLink(
+                    'Hesaptan Çıkış Yap',
+                    isDestructive: true,
+                    onTap: _handleLogout,
+                  ),
+                  const SizedBox(height: 40),
+                ],
+              ),
+            ),
+    );
+  }
+
+  Widget _buildProfileCard() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 10, offset: const Offset(0, 4)),
+        ],
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              const CircleAvatar(
+                radius: 30,
+                backgroundColor: Color(0xFFE5E7EB),
+                child: Icon(Icons.person, size: 36, color: Colors.black54),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(_displayName, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Theme.of(context).textTheme.bodyLarge?.color)),
+                    const SizedBox(height: 4),
+                    Text(_email, style: TextStyle(fontSize: 14, color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.7))),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Align(
+            alignment: Alignment.centerRight,
+            child: OutlinedButton(
+              onPressed: () async {
+                final result = await showDialog(
+                  context: context,
+                  builder: (context) => EditProfileDialog(
+                    currentUsername: _username, 
+                    currentFirstName: _firstName,
+                    currentLastName: _lastName,
+                  ),
+                );
+                
+                if (result != null) {
+                  setState(() {
+                    _username = result['username'];
+                    _firstName = result['first_name'];
+                    _lastName = result['last_name'];
+                    
+                    if (_firstName.isNotEmpty || _lastName.isNotEmpty) {
+                      _displayName = '$_firstName $_lastName'.trim();
+                    } else {
+                      _displayName = _username;
+                    }
+                  });
+
+                  // Fotoğraf ve metin bilgilerini birlikte backend'e gönderiyoruz
+                  final authService = AuthService();
+                  await authService.updateProfile(
+                    username: _username,
+                    firstName: _firstName,
+                    lastName: _lastName,
+                    imageFile: result['avatar'], // Fotoğraf verisi eklendi
+                  );
+                }
+              },
+              style: OutlinedButton.styleFrom(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                side: BorderSide(color: Theme.of(context).dividerColor),
+              ),
+              child: Text('Profili Düzenle', style: TextStyle(color: Theme.of(context).textTheme.bodyLarge?.color)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSectionTitle(String title) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8.0, left: 4.0),
+      child: Text(
+        title, 
+        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Theme.of(context).textTheme.bodyLarge?.color)
+      ),
+    );
+  }
+
+  Widget _buildSettingsCard(List<Widget> children) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 8, offset: const Offset(0, 2)),
+        ],
+      ),
+      child: Column(children: children),
+    );
+  }
+
+  Widget _buildDropdownRow(String title, String currentValue, List<String> options, ValueChanged<String?> onChanged) {
+    final textColor = Theme.of(context).textTheme.bodyLarge?.color;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(title, style: TextStyle(fontSize: 14, color: textColor)),
+          DropdownButton<String>(
+            value: currentValue,
+            icon: Icon(Icons.arrow_drop_down, size: 20, color: textColor?.withOpacity(0.6)),
+            dropdownColor: Theme.of(context).cardColor,
+            elevation: 16,
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: textColor),
+            underline: const SizedBox(), 
+            onChanged: onChanged,
+            items: options.map<DropdownMenuItem<String>>((String value) {
+              return DropdownMenuItem<String>(
+                value: value,
+                child: Text(value),
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDivider() {
+    return Divider(height: 1, thickness: 1, color: Theme.of(context).dividerColor.withOpacity(0.2));
+  }
+
+  Widget _buildActionLink(String text, {bool isDestructive = false, VoidCallback? onTap}) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 12.0),
+        child: Row(
+          children: [
+            Text(
+              text,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: isDestructive ? FontWeight.bold : FontWeight.w500,
+                color: isDestructive ? Colors.red : Theme.of(context).textTheme.bodyLarge?.color?.withOpacity(0.7),
+              ),
+            ),
+            const SizedBox(width: 4),
+            if (!isDestructive) Icon(Icons.arrow_forward, size: 16, color: Theme.of(context).textTheme.bodyLarge?.color?.withOpacity(0.5)),
+          ],
+        ),
+      ),
+    );
+  }
+}

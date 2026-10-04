@@ -54,4 +54,6 @@ class ApiConstants {
 
   static const String studySessions =
       "$baseUrl/activity/study-sessions/";
+      static const String getProfile = 
+      "$baseUrl/card/profile/me/";
 }

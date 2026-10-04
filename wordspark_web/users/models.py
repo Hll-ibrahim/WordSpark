@@ -23,7 +23,6 @@ LEVEL_CHOICES = [
     ('B2', 'Upper Intermediate (B2)'),
     ('C1', 'Advanced (C1)'),
 ]
-# Create your models here.
 class User(AbstractUser):
     email = models.EmailField(unique=True)
     profile_image = models.ImageField(upload_to='profile_images/', blank=True, null=True)

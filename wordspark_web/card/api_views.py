@@ -449,3 +449,14 @@ class DashboardAPIView(APIView):
             'popular_decks': popular_decks,
             'recent_activities': recent_activities,
         })
+class UserProfileAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        user = request.user
+        return Response({
+            "username": user.username,
+            "email": user.email,
+            "first_name": user.first_name,
+            "last_name": user.last_name,
+        })

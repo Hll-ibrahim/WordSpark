@@ -1,6 +1,7 @@
 from rest_framework.routers import DefaultRouter
 from django.urls import path
-from .api_views import QuizViewSet, CategoryViewSet, DeckViewSet, CardViewSet,DashboardAPIView
+from .api_views import QuizViewSet, CategoryViewSet, DeckViewSet, CardViewSet, DashboardAPIView, UserProfileAPIView
+
 app_name = 'card_api'
 
 router = DefaultRouter()
@@ -30,4 +31,5 @@ router.register(
 
 urlpatterns = [
     path('dashboard/', DashboardAPIView.as_view(), name='api-dashboard'),
-]+ router.urls
+    path('profile/me/', UserProfileAPIView.as_view(), name='api-profile-me'),
+] + router.urls

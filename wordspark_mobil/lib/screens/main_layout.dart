@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
+import 'profile_screen.dart';
 
 class DashboardPlaceholder extends StatelessWidget { const DashboardPlaceholder({super.key}); @override Widget build(BuildContext context) => const Center(child: Text('Ana Sayfa (Dashboard) Gelecek')); }
 class FavoritesPlaceholder extends StatelessWidget { const FavoritesPlaceholder({super.key}); @override Widget build(BuildContext context) => const Center(child: Text('Favoriler Gelecek')); }
@@ -22,7 +23,7 @@ class _MainLayoutState extends State<MainLayout> {
     const FavoritesPlaceholder(),
     const LearnPlaceholder(),
     const StatsPlaceholder(),
-    const ProfilePlaceholder(),
+    const ProfileScreen(),
   ];
 
   void _onItemTapped(int index) {
