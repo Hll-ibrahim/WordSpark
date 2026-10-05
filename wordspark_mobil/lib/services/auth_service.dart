@@ -47,6 +47,7 @@ class AuthService {
       return false;
     }
   }
+
   // KAYIT
   Future<bool> register(
     String username,
@@ -79,6 +80,7 @@ class AuthService {
       return false;
     }
   }
+
   // E-POSTA DOĞRULAMA
   Future<bool> verifyEmail(
     String email,
@@ -109,6 +111,7 @@ class AuthService {
       return false;
     }
   }
+
   // ŞİFRE SIFIRLAMA
   Future<bool> sendPasswordResetEmail(String email) async {
     try {
@@ -122,6 +125,7 @@ class AuthService {
       return false;
     }
   }
+
   // ACCESS TOKEN YENİLEME
   Future<bool> refreshToken() async {
     try {
@@ -160,12 +164,14 @@ class AuthService {
       return false;
     }
   }
+
   // TOKEN AL
   Future<String?> getToken() async {
     return await _storage.read(
       key: 'access_token',
     );
   }
+
   // AYARLARI GETİR
   Future<Map<String, dynamic>?> getSettings() async {
     try {
@@ -222,6 +228,7 @@ class AuthService {
       return null;
     }
   }
+
   // AYARLARI GÜNCELLE
   Future<bool> updateSettings({
     String? theme,
@@ -277,6 +284,7 @@ class AuthService {
     }
   }
   // Web'deki profili güncellemek için eklendi
+
   Future<bool> updateProfile({
     required String username,
     required String firstName,
@@ -289,7 +297,7 @@ class AuthService {
 
       var request = http.MultipartRequest(
         'PUT', 
-        Uri.parse('http://127.0.0.1:8000/card/api/profile/update/'),
+        Uri.parse(ApiConstants.getProfile), 
       );
 
       request.headers.addAll({
@@ -301,17 +309,22 @@ class AuthService {
       request.fields['last_name'] = lastName;
 
       if (imageFile != null) {
-        if (imageFile is XFile) {
-          request.files.add(
-            await http.MultipartFile.fromPath('profile_image', imageFile.path), // 'avatar' yerine 'profile_image' yapıldı
-          );
-        }
+        XFile file = imageFile as XFile; 
+        final bytes = await file.readAsBytes();
+        request.files.add(
+          http.MultipartFile.fromBytes(
+            'profile_image', 
+            bytes,
+            filename: file.name,
+          ),
+        );
       }
 
       var streamedResponse = await request.send();
       var response = await http.Response.fromStream(streamedResponse);
 
       if (response.statusCode == 200 || response.statusCode == 201) {
+        print("Profil başarıyla güncellendi!");
         return true;
       }
       
@@ -347,6 +360,7 @@ class AuthService {
       throw Exception('Şifre değiştirilemedi. Mevcut şifrenizi doğru girdiğinizden emin olun.');
     }
   }
+
   // ÇIKIŞ
   Future<void> logout() async {
     await _storage.delete(key: 'access_token');

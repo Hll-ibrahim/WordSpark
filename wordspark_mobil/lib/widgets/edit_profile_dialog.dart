@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart'; 
 
-class EditProfileDialog extends StatefulWidget {
+class EditProfileScreen extends StatefulWidget {
   final String currentUsername;
   final String currentFirstName;
   final String currentLastName;
 
-  const EditProfileDialog({
+  const EditProfileScreen({
     super.key,
     this.currentUsername = '',
     this.currentFirstName = '',
@@ -14,15 +14,15 @@ class EditProfileDialog extends StatefulWidget {
   });
 
   @override
-  State<EditProfileDialog> createState() => _EditProfileDialogState();
+  State<EditProfileScreen> createState() => _EditProfileScreenState();
 }
 
-class _EditProfileDialogState extends State<EditProfileDialog> {
+class _EditProfileScreenState extends State<EditProfileScreen> {
   late TextEditingController _usernameController;
   late TextEditingController _firstNameController;
   late TextEditingController _lastNameController;
   
-  XFile? _selectedImage; // 2. Seçilen fotoğrafı tutacak değişken
+  XFile? _selectedImage; 
 
   @override
   void initState() {
@@ -40,7 +40,6 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
     super.dispose();
   }
 
-  // 3. Galeriden fotoğraf seçme fonksiyonu
   Future<void> _pickImage() async {
     final ImagePicker picker = ImagePicker();
     final XFile? image = await picker.pickImage(source: ImageSource.gallery);
@@ -56,9 +55,9 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
       'username': _usernameController.text,
       'first_name': _firstNameController.text,
       'last_name': _lastNameController.text,
-      'avatar': _selectedImage, // 4. Fotoğrafı da güncellenen verilerle birlikte gönderiyoruz
+      'avatar': _selectedImage, 
     };
-    Navigator.pop(context, updatedData);
+    Navigator.pop(context, updatedData); 
   }
 
   @override
@@ -66,79 +65,81 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
     final theme = Theme.of(context);
     final textColor = theme.textTheme.bodyLarge?.color;
 
-    return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      backgroundColor: theme.cardColor,
-      child: Padding(
-        padding: const EdgeInsets.all(24.0),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Profili Düzenle',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: textColor,
-                    ),
-                  ),
-                  IconButton(
-                    icon: Icon(Icons.close, color: textColor?.withOpacity(0.6)),
-                    onPressed: () => Navigator.pop(context),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
-              
-              _buildLabel('KULLANICI ADI', textColor),
-              _buildTextField(_usernameController, theme),
-              const SizedBox(height: 16),
-              
-              _buildLabel('AD', textColor),
-              _buildTextField(_firstNameController, theme),
-              const SizedBox(height: 16),
-              
-              _buildLabel('SOYAD', textColor),
-              _buildTextField(_lastNameController, theme),
-              const SizedBox(height: 16),
-              
-              _buildLabel('PROFİL FOTOĞRAFI', textColor),
-              _buildPhotoPicker(theme, textColor), // 5. Tıklanabilir hale getirildi
-              
-              const SizedBox(height: 32),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: Text(
-                      'Vazgeç',
-                      style: TextStyle(color: textColor?.withOpacity(0.6)),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  ElevatedButton(
-                    onPressed: _saveChanges,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF696CFF),
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                    child: const Text('Değişiklikleri Kaydet'),
-                  ),
-                ],
-              ),
-            ],
+    return Scaffold(
+      backgroundColor: theme.scaffoldBackgroundColor,
+      appBar: AppBar(
+        backgroundColor: theme.scaffoldBackgroundColor,
+        elevation: 0,
+        iconTheme: IconThemeData(color: textColor),
+        title: Text(
+          'Profili Düzenle',
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            color: textColor,
           ),
+        ),
+      ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildLabel('KULLANICI ADI', textColor),
+                    _buildTextField(_usernameController, theme),
+                    const SizedBox(height: 24), 
+                    
+                    _buildLabel('AD', textColor),
+                    _buildTextField(_firstNameController, theme),
+                    const SizedBox(height: 24),
+                    
+                    _buildLabel('SOYAD', textColor),
+                    _buildTextField(_lastNameController, theme),
+                    const SizedBox(height: 24),
+                    
+                    _buildLabel('PROFİL FOTOĞRAFI', textColor),
+                    _buildPhotoPicker(theme, textColor), 
+                  ],
+                ),
+              ),
+            ),
+            
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
+              decoration: BoxDecoration(
+                color: theme.scaffoldBackgroundColor,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.05),
+                    blurRadius: 10,
+                    offset: const Offset(0, -5), 
+                  ),
+                ],
+              ),
+              child: SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: ElevatedButton(
+                  onPressed: _saveChanges,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF696CFF),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  child: const Text(
+                    'Değişiklikleri Kaydet',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -174,21 +175,20 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
           borderSide: const BorderSide(color: Color(0xFF696CFF)),
         ),
         filled: true,
-        fillColor: theme.scaffoldBackgroundColor,
+        fillColor: theme.cardColor, 
       ),
     );
   }
 
-  // 6. Fotoğraf seçme alanı InkWell ile tıklanabilir yapıldı ve seçilen dosya adı yazdırıldı
   Widget _buildPhotoPicker(ThemeData theme, Color? textColor) {
     return InkWell(
-      onTap: _pickImage, // Tıklayınca galeri açılır
+      onTap: _pickImage, 
       borderRadius: BorderRadius.circular(8),
       child: Container(
         decoration: BoxDecoration(
           border: Border.all(color: theme.dividerColor),
           borderRadius: BorderRadius.circular(8),
-          color: theme.scaffoldBackgroundColor,
+          color: theme.cardColor,
         ),
         child: Row(
           children: [

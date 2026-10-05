@@ -21,6 +21,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String _email = 'Yükleniyor...'; 
   String _firstName = '';
   String _lastName = '';
+  String? _profileImageUrl; 
 
   // Kullanıcı Tercihleri ve Ayarlar
   String _learningLang = 'İngilizce';
@@ -58,6 +59,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             _lastName = profile['last_name'] ?? '';
             _email = profile['email'] ?? '';
             _username = profile['username'] ?? '';
+            _profileImageUrl = profile['profile_image']; 
             
             if (_firstName.isNotEmpty || _lastName.isNotEmpty) {
               _displayName = '$_firstName $_lastName'.trim();
@@ -275,6 +277,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   // --- WIDGET BİLEŞENLERİ  ---
+  String _getFullImageUrl(String url) {
+    if (url.startsWith('http')) return url;
+    return 'http://127.0.0.1:8000$url';
+  }
 
   Widget _buildProfileCard() {
     return Container(
@@ -290,10 +296,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
         children: [
           Row(
             children: [
-              const CircleAvatar(
+              CircleAvatar(
                 radius: 30,
-                backgroundColor: Color(0xFFE5E7EB),
-                child: Icon(Icons.person, size: 36, color: Colors.black54),
+                backgroundColor: const Color(0xFFE5E7EB),
+                backgroundImage: _profileImageUrl != null && _profileImageUrl!.isNotEmpty
+                    ? NetworkImage(_getFullImageUrl(_profileImageUrl!))
+                    : null,
+                child: _profileImageUrl == null || _profileImageUrl!.isEmpty
+                    ? const Icon(Icons.person, size: 36, color: Colors.black54)
+                    : null,
               ),
               const SizedBox(width: 16),
               Expanded(
@@ -313,34 +324,45 @@ class _ProfileScreenState extends State<ProfileScreen> {
             alignment: Alignment.centerRight,
             child: OutlinedButton(
               onPressed: () async {
-                final result = await showDialog(
-                  context: context,
-                  builder: (context) => EditProfileDialog(
-                    currentUsername: _username, 
-                    currentFirstName: _firstName,
-                    currentLastName: _lastName,
+                final result = await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => EditProfileScreen(
+                      currentUsername: _username, 
+                      currentFirstName: _firstName,
+                      currentLastName: _lastName,
+                    ),
                   ),
                 );
                 
                 if (result != null) {
                   setState(() {
-                    _username = result['username'];
-                    _firstName = result['first_name'];
-                    _lastName = result['last_name'];
-                    
-                    if (_firstName.isNotEmpty || _lastName.isNotEmpty) {
-                      _displayName = '$_firstName $_lastName'.trim();
-                    } else {
-                      _displayName = _username;
-                    }
+                    _isLoading = true; 
                   });
                   final authService = AuthService();
                   await authService.updateProfile(
                     username: _username,
                     firstName: _firstName,
                     lastName: _lastName,
+
+                  final authService = AuthService();
+                  final isSuccess = await authService.updateProfile(
+                    username: result['username'] ?? '',
+                    firstName: result['first_name'] ?? '',
+                    lastName: result['last_name'] ?? '',
                     imageFile: result['avatar'], 
                   );
+
+                  if (isSuccess) {
+                    await _fetchSettings(); 
+                  } else {
+                    setState(() {
+                      _isLoading = false;
+                    });
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Profil güncellenemedi!')),
+                    );
+                  }
                 }
               },
               style: OutlinedButton.styleFrom(
