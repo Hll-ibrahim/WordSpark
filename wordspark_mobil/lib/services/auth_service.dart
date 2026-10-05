@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
-
+import 'package:shared_preferences/shared_preferences.dart';
 import '../core/api_constants.dart';
 
 class AuthService {
@@ -276,8 +276,6 @@ class AuthService {
       return false;
     }
   }
-
-  // Web'deki profili güncellemek için eklendi
   // Web'deki profili güncellemek için eklendi
   Future<bool> updateProfile({
     required String username,
@@ -323,6 +321,30 @@ class AuthService {
     } catch (e) {
       print("Profil güncellenirken hata: $e");
       return false;
+    }
+  }
+  // ŞİFRE DEĞİŞTİRME FONKSİYONU
+  Future<void> changePassword(String oldPassword, String newPassword) async {
+    final token = await getToken(); 
+
+    if (token == null) {
+      throw Exception('Oturum bulunamadı. Lütfen tekrar giriş yapın.');
+    }
+
+    final response = await http.post(
+      Uri.parse(ApiConstants.changePassword),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+      body: jsonEncode({
+        'old_password': oldPassword,
+        'new_password': newPassword,
+      }),
+    );
+
+    if (response.statusCode != 200 && response.statusCode != 204) {
+      throw Exception('Şifre değiştirilemedi. Mevcut şifrenizi doğru girdiğinizden emin olun.');
     }
   }
   // ÇIKIŞ

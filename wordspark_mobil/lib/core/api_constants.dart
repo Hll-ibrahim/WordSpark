@@ -16,6 +16,9 @@ class ApiConstants {
   static const String passwordReset = 
       "$baseUrl/users/auth/password-reset/";
 
+  static const String changePassword = 
+      "$baseUrl/users/auth/change-password/";
+
   static const String settings =
       "$baseUrl/users/settings/";
 

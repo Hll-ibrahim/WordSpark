@@ -3,6 +3,7 @@ import '../main.dart';
 import '../services/auth_service.dart';
 import 'login_screen.dart';
 import '../widgets/edit_profile_dialog.dart';
+import 'change_password_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -14,14 +15,14 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   bool _isLoading = true;
 
-  // Gerçek Profil Bilgileri
+  // Profil Bilgileri
   String _displayName = 'Kullanıcı';
   String _username = '';
   String _email = 'Yükleniyor...'; 
   String _firstName = '';
   String _lastName = '';
 
-  // Varsayılan Ayarlar
+  // Kullanıcı Tercihleri ve Ayarlar
   String _learningLang = 'İngilizce';
   String _nativeLang = 'Türkçe';
   String _theme = 'Açık';
@@ -39,7 +40,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _fetchSettings();
   }
 
-  // Web'den açılışta hem ayarları hem profil bilgilerini çeker
+  // --- API İSTEKLERİ (BACKEND HABERLEŞMESİ) ---
+  
+  // Açılışta profil ve ayar verilerini asenkron olarak çeker
   Future<void> _fetchSettings() async {
     try {
       final authService = AuthService();
@@ -49,6 +52,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
       if (mounted) {
         setState(() {
+          // Profil verilerini state'e aktar
           if (profile != null) {
             _firstName = profile['first_name'] ?? '';
             _lastName = profile['last_name'] ?? '';
@@ -62,6 +66,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             }
           }
           
+          // Ayar verilerini state'e aktar
           if (settings != null) {
             String backendTheme = settings['theme'] ?? 'light';
             _theme = (backendTheme == 'light') ? 'Açık' : 'Koyu'; 
@@ -77,7 +82,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         });
       }
     } catch (e) {
-      print("Veriler yüklenirken hata: $e");
+      debugPrint("Veriler yüklenirken hata: $e");
       if (mounted) {
         setState(() {
           _isLoading = false;
@@ -86,6 +91,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  // Değişen ayarları anlık olarak backend'e iletir
   Future<void> _updateBackendSettings({
     String? theme,
     bool? studyReminders,
@@ -101,6 +107,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  // --- YARDIMCI FONKSİYONLAR (HELPERS) ---
+
   void _showComingSoon() {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -110,18 +118,45 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  void _handleLogout() async {
-    final authService = AuthService();
-    await authService.logout();
-    
-    if (!mounted) return;
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(builder: (context) => const LoginScreen()),
-      (Route<dynamic> route) => false,
+  // ÇIKIŞ YAPMA UYARI PENCERESİ VE İŞLEMİ
+  void showLogoutDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return AlertDialog(
+          title: const Text('Çıkış Yap'),
+          content: const Text('Hesabınızdan çıkış yapmak istediğinize emin misiniz?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('İptal', style: TextStyle(color: Colors.grey)),
+            ),
+            TextButton(
+              onPressed: () async {
+                Navigator.pop(dialogContext); 
+                
+                // Asıl çıkış işlemini (token silmeyi) başlat
+                final authService = AuthService();
+                await authService.logout(); 
+                
+                // Kullanıcıyı Login sayfasına yönlendir ve geçmiş sayfaları sil
+                if (mounted) {
+                  Navigator.pushAndRemoveUntil(
+                    context,
+                    MaterialPageRoute(builder: (context) => const LoginScreen()),
+                    (Route<dynamic> route) => false,
+                  );
+                }
+              },
+              child: const Text('Çıkış Yap', style: TextStyle(color: Colors.red)),
+            ),
+          ],
+        );
+      },
     );
   }
 
+  // --- ANA ARAYÜZ (UI BUILDER) ---
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -146,9 +181,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // Üst Profil Kartı
                   _buildProfileCard(),
                   const SizedBox(height: 24),
                   
+                  // Dil Ayarları Blok
                   _buildSettingsCard([
                     _buildDropdownRow('Öğrenme Dili', _learningLang, ['İngilizce'], (val) {
                       setState(() => _learningLang = val!);
@@ -159,7 +196,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     }),
                   ]),
                   const SizedBox(height: 24),
-
                   _buildSectionTitle('Görünüm'),
                   _buildSettingsCard([
                     _buildDropdownRow('Tema', _theme, ['Açık', 'Koyu'], (val) {
@@ -174,7 +210,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     }),
                   ]),
                   const SizedBox(height: 24),
-
                   _buildSectionTitle('Bildirimler'),
                   _buildSettingsCard([
                     _buildDropdownRow('Çalışma Hatırlatıcıları', _studyReminders, ['ON', 'OFF'], (val) {
@@ -188,7 +223,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     }),
                   ]),
                   const SizedBox(height: 24),
-
                   _buildSectionTitle('Çalışma Ayarları'),
                   _buildSettingsCard([
                     _buildDropdownRow('Otomatik Kart Geçişi', _autoCardTransition, ['ON', 'OFF'], (val) {
@@ -219,11 +253,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ]),
                   const SizedBox(height: 32),
 
-                  _buildActionLink('Şifreyi Değiştir', onTap: _showComingSoon),
+                  _buildActionLink(
+                    'Şifreyi Değiştir', 
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (context) => const ChangePasswordScreen()),
+                      );
+                    }
+                  ),
                   _buildActionLink(
                     'Hesaptan Çıkış Yap',
                     isDestructive: true,
-                    onTap: _handleLogout,
+                    onTap: () => showLogoutDialog(context), 
                   ),
                   const SizedBox(height: 40),
                 ],
@@ -231,6 +273,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
     );
   }
+
+  // --- WIDGET BİLEŞENLERİ  ---
 
   Widget _buildProfileCard() {
     return Container(
@@ -290,14 +334,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       _displayName = _username;
                     }
                   });
-
-                  // Fotoğraf ve metin bilgilerini birlikte backend'e gönderiyoruz
                   final authService = AuthService();
                   await authService.updateProfile(
                     username: _username,
                     firstName: _firstName,
                     lastName: _lastName,
-                    imageFile: result['avatar'], // Fotoğraf verisi eklendi
+                    imageFile: result['avatar'], 
                   );
                 }
               },

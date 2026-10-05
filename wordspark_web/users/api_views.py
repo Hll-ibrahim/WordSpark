@@ -155,3 +155,37 @@ class PasswordResetRequestAPIView(APIView):
             pass
 
         return Response({"message": "Şifre sıfırlama bağlantısı gönderildi."}, status=status.HTTP_200_OK)
+    
+    
+class ChangePasswordAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        user = request.user
+        old_password = request.data.get('old_password')
+        new_password = request.data.get('new_password')
+
+        if not user.check_password(old_password):
+            return Response({"error": "Mevcut şifreniz yanlış."}, status=status.HTTP_400_BAD_REQUEST)
+
+        if not new_password or len(new_password) < 6:
+            return Response({"error": "Yeni şifre en az 6 karakter olmalıdır."}, status=status.HTTP_400_BAD_REQUEST)
+
+        user.set_password(new_password)
+        user.save()
+        
+        html_message = render_to_string(
+            'password/api_password_success.html', 
+            {'username': user.get_username()}    
+        )
+
+        send_mail(
+            subject="WordSpark - Şifreniz Değiştirildi",
+            message=f"Merhaba {user.get_username()},\n\nHesabınızın şifresi başarıyla değiştirildi. Eğer bu işlemi siz yapmadıysanız lütfen hesabınızı kontrol edin.", 
+            from_email=None,
+            recipient_list=[user.email],
+            html_message=html_message, 
+            fail_silently=False,
+        )
+        
+        return Response({"message": "Şifreniz başarıyla güncellendi."}, status=status.HTTP_200_OK)

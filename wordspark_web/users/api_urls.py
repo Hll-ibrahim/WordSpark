@@ -7,7 +7,8 @@ from .api_views import (
     RegisterAPIView, 
     VerifyEmailAPIView, 
     SettingsAPIView,
-    PasswordResetRequestAPIView 
+    PasswordResetRequestAPIView ,
+    ChangePasswordAPIView
 )
 
 app_name = 'users_api'
@@ -25,4 +26,5 @@ urlpatterns = [
     path('auth/verify-email/', VerifyEmailAPIView.as_view(), name='api_verify_email'),
     path('settings/', SettingsAPIView.as_view(), name='api_settings'),
     path('auth/password-reset/', PasswordResetRequestAPIView.as_view(), name='api_password_reset'),
+    path('auth/change-password/', ChangePasswordAPIView.as_view(), name='api_change_password'),
 ]
