@@ -339,12 +339,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   setState(() {
                     _isLoading = true; 
                   });
-                  final authService = AuthService();
-                  await authService.updateProfile(
-                    username: _username,
-                    firstName: _firstName,
-                    lastName: _lastName,
-
+                  
+                  // Hatalı/Yarım kalan kısım temizlendi. Tek ve doğru istek:
                   final authService = AuthService();
                   final isSuccess = await authService.updateProfile(
                     username: result['username'] ?? '',
