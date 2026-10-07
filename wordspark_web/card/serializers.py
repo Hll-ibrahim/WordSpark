@@ -1,6 +1,18 @@
 
 from rest_framework import serializers
 from .models import Category,Card,Deck,Quiz,QuizQuestion
+from django.contrib.auth import get_user_model
+
+User = get_user_model()
+
+class UserProfileSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ['username', 'first_name', 'last_name', 'email', 'profile_image']
+        # Email genelde bu ekrandan değişmez, salt okunur yapıyoruz.
+        read_only_fields = ['email']
+        
+        
 class CategorySerializer(serializers.ModelSerializer):
     class Meta:
         model = Category

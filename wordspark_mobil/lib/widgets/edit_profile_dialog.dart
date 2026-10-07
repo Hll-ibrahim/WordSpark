@@ -1,16 +1,20 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart'; 
+import 'package:image_picker/image_picker.dart';
+import '../core/api_constants.dart';
 
 class EditProfileScreen extends StatefulWidget {
   final String currentUsername;
   final String currentFirstName;
   final String currentLastName;
+  final String? currentProfileImageUrl;
 
   const EditProfileScreen({
     super.key,
-    this.currentUsername = '',
-    this.currentFirstName = '',
-    this.currentLastName = '',
+    required this.currentUsername,
+    required this.currentFirstName,
+    required this.currentLastName,
+    this.currentProfileImageUrl,
   });
 
   @override
@@ -18,11 +22,14 @@ class EditProfileScreen extends StatefulWidget {
 }
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
+  final _formKey = GlobalKey<FormState>();
+  
   late TextEditingController _usernameController;
   late TextEditingController _firstNameController;
   late TextEditingController _lastNameController;
   
-  XFile? _selectedImage; 
+  File? _selectedImage;
+  final ImagePicker _picker = ImagePicker();
 
   @override
   void initState() {
@@ -41,186 +48,131 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   Future<void> _pickImage() async {
-    final ImagePicker picker = ImagePicker();
-    final XFile? image = await picker.pickImage(source: ImageSource.gallery);
-    if (image != null) {
+    final XFile? pickedFile = await _picker.pickImage(source: ImageSource.gallery);
+    if (pickedFile != null) {
       setState(() {
-        _selectedImage = image;
+        _selectedImage = File(pickedFile.path);
       });
     }
   }
 
-  void _saveChanges() {
-    final updatedData = {
-      'username': _usernameController.text,
-      'first_name': _firstNameController.text,
-      'last_name': _lastNameController.text,
-      'avatar': _selectedImage, 
-    };
-    Navigator.pop(context, updatedData); 
+ String _getFullImageUrl(String url) {
+    if (url.startsWith('http')) return url;
+    return '${ApiConstants.hostUrl}$url';
+  }
+  void _saveProfile() {
+    if (_formKey.currentState!.validate()) {
+      Navigator.pop(context, {
+        'username': _usernameController.text.trim(),
+        'first_name': _firstNameController.text.trim(),
+        'last_name': _lastNameController.text.trim(),
+        'avatar': _selectedImage, 
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final textColor = theme.textTheme.bodyLarge?.color;
+    final scaffoldColor = Theme.of(context).scaffoldBackgroundColor;
+    final textColor = Theme.of(context).textTheme.bodyLarge?.color;
 
     return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
+      backgroundColor: scaffoldColor,
       appBar: AppBar(
-        backgroundColor: theme.scaffoldBackgroundColor,
+        title: Text('Profili Düzenle', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+        backgroundColor: Colors.transparent,
         elevation: 0,
         iconTheme: IconThemeData(color: textColor),
-        title: Text(
-          'Profili Düzenle',
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            color: textColor,
+        actions: [
+          TextButton(
+            onPressed: _saveProfile,
+            child: const Text('Kaydet', style: TextStyle(color: Color(0xFF6366F1), fontWeight: FontWeight.bold, fontSize: 16)),
+          )
+        ],
+      ),
+      body: GestureDetector(
+        onTap: () => FocusScope.of(context).unfocus(), 
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24.0),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                GestureDetector(
+                  onTap: _pickImage,
+                  child: Stack(
+                    alignment: Alignment.bottomRight,
+                    children: [
+                      CircleAvatar(
+                        radius: 50,
+                        backgroundColor: const Color(0xFFE5E7EB),
+                        backgroundImage: _selectedImage != null
+                            ? FileImage(_selectedImage!) as ImageProvider
+                            : (widget.currentProfileImageUrl != null && widget.currentProfileImageUrl!.isNotEmpty)
+                                ? NetworkImage(_getFullImageUrl(widget.currentProfileImageUrl!))
+                                : null,
+                        child: (_selectedImage == null && (widget.currentProfileImageUrl == null || widget.currentProfileImageUrl!.isEmpty))
+                            ? const Icon(Icons.person, size: 50, color: Colors.black54)
+                            : null,
+                      ),
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: const BoxDecoration(color: Color(0xFF6366F1), shape: BoxShape.circle),
+                        child: const Icon(Icons.camera_alt, color: Colors.white, size: 20),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 32),
+
+                // Form Alanları
+                _buildTextField(
+                  controller: _usernameController,
+                  label: 'Kullanıcı Adı',
+                  icon: Icons.alternate_email,
+                  validator: (value) => value == null || value.trim().isEmpty ? 'Kullanıcı adı boş bırakılamaz.' : null,
+                ),
+                const SizedBox(height: 20),
+                
+                _buildTextField(
+                  controller: _firstNameController,
+                  label: 'Ad',
+                  icon: Icons.person_outline,
+                ),
+                const SizedBox(height: 20),
+                
+                _buildTextField(
+                  controller: _lastNameController,
+                  label: 'Soyad',
+                  icon: Icons.badge_outlined,
+                ),
+              ],
+            ),
           ),
         ),
       ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildLabel('KULLANICI ADI', textColor),
-                    _buildTextField(_usernameController, theme),
-                    const SizedBox(height: 24), 
-                    
-                    _buildLabel('AD', textColor),
-                    _buildTextField(_firstNameController, theme),
-                    const SizedBox(height: 24),
-                    
-                    _buildLabel('SOYAD', textColor),
-                    _buildTextField(_lastNameController, theme),
-                    const SizedBox(height: 24),
-                    
-                    _buildLabel('PROFİL FOTOĞRAFI', textColor),
-                    _buildPhotoPicker(theme, textColor), 
-                  ],
-                ),
-              ),
-            ),
-            
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
-              decoration: BoxDecoration(
-                color: theme.scaffoldBackgroundColor,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
-                    blurRadius: 10,
-                    offset: const Offset(0, -5), 
-                  ),
-                ],
-              ),
-              child: SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: ElevatedButton(
-                  onPressed: _saveChanges,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF696CFF),
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
-                  child: const Text(
-                    'Değişiklikleri Kaydet',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 
-  Widget _buildLabel(String text, Color? color) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8.0),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: color?.withOpacity(0.7),
-          letterSpacing: 0.5,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTextField(TextEditingController controller, ThemeData theme) {
+  Widget _buildTextField({
+    required TextEditingController controller,
+    required String label,
+    required IconData icon,
+    String? Function(String?)? validator,
+  }) {
     return TextFormField(
       controller: controller,
-      style: TextStyle(color: theme.textTheme.bodyLarge?.color),
+      validator: validator,
+      style: TextStyle(color: Theme.of(context).textTheme.bodyLarge?.color),
       decoration: InputDecoration(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide(color: theme.dividerColor),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: Color(0xFF696CFF)),
-        ),
+        labelText: label,
+        prefixIcon: Icon(icon, color: Colors.grey),
         filled: true,
-        fillColor: theme.cardColor, 
-      ),
-    );
-  }
-
-  Widget _buildPhotoPicker(ThemeData theme, Color? textColor) {
-    return InkWell(
-      onTap: _pickImage, 
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        decoration: BoxDecoration(
-          border: Border.all(color: theme.dividerColor),
-          borderRadius: BorderRadius.circular(8),
-          color: theme.cardColor,
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                border: Border(right: BorderSide(color: theme.dividerColor)),
-              ),
-              child: Text(
-                'Dosya Seç',
-                style: TextStyle(
-                  color: textColor?.withOpacity(0.7),
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                child: Text(
-                  _selectedImage != null ? _selectedImage!.name : 'Dosya seçilmedi',
-                  style: TextStyle(
-                    color: _selectedImage != null 
-                        ? textColor 
-                        : textColor?.withOpacity(0.5),
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ),
-          ],
-        ),
+        fillColor: Theme.of(context).cardColor,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF6366F1), width: 1.5)),
+        errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Colors.red, width: 1)),
       ),
     );
   }

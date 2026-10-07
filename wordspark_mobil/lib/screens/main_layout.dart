@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
-import 'profile_screen.dart';
 import 'dashboard_screen.dart';
 
 class FavoritesPlaceholder extends StatelessWidget { const FavoritesPlaceholder({super.key}); @override Widget build(BuildContext context) => const Center(child: Text('Favoriler Gelecek')); }
 class LearnPlaceholder extends StatelessWidget { const LearnPlaceholder({super.key}); @override Widget build(BuildContext context) => const Center(child: Text('Öğren (Kartlar) Gelecek')); }
-class StatsPlaceholder extends StatelessWidget { const StatsPlaceholder({super.key}); @override Widget build(BuildContext context) => const Center(child: Text('İstatistikler Gelecek')); }
+class MyDecksPlaceholder extends StatelessWidget { const MyDecksPlaceholder({super.key}); @override Widget build(BuildContext context) => const Center(child: Text('Destelerim Gelecek')); }
+class PremiumPlaceholder extends StatelessWidget { const PremiumPlaceholder({super.key}); @override Widget build(BuildContext context) => const Center(child: Text('Premium Gelecek')); }
 
 class MainLayout extends StatefulWidget {
   const MainLayout({super.key});
@@ -20,9 +20,9 @@ class _MainLayoutState extends State<MainLayout> {
   final List<Widget> _pages = [
     const DashboardScreen(),
     const FavoritesPlaceholder(),
-    const LearnPlaceholder(),
-    const StatsPlaceholder(),
-    const ProfileScreen(),
+    const LearnPlaceholder(),  
+    const MyDecksPlaceholder(),  
+    const PremiumPlaceholder(),  
   ];
 
   void _onItemTapped(int index) {
@@ -35,7 +35,6 @@ class _MainLayoutState extends State<MainLayout> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.backgroundColorLight,
-      appBar: _buildAppBar(),
       body: IndexedStack(
         index: _currentIndex,
         children: _pages,
@@ -52,21 +51,6 @@ class _MainLayoutState extends State<MainLayout> {
     );
   }
 
-  PreferredSizeWidget _buildAppBar() {
-    return AppBar(
-      backgroundColor: AppTheme.backgroundColorLight,
-      elevation: 0,
-      title: const Text(
-        'WordSpark',
-        style: TextStyle(
-          color: Colors.black,
-          fontSize: 22,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-    );
-  }
-
   Widget _buildBottomNavigationBar() {
     return BottomAppBar(
       color: AppTheme.primaryColor.withValues(alpha: 0.15),
@@ -80,8 +64,8 @@ class _MainLayoutState extends State<MainLayout> {
           _buildNavItem(0, Icons.home_filled),
           _buildNavItem(1, Icons.star_rounded),
           const SizedBox(width: 48), 
-          _buildNavItem(3, Icons.bar_chart_rounded),
-          _buildNavItem(4, Icons.person_outline_rounded),
+          _buildNavItem(3, Icons.menu_book_rounded), 
+          _buildNavItem(4, Icons.workspace_premium_rounded), 
         ],
       ),
     );

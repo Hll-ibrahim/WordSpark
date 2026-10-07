@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import '../services/card_service.dart';
+import 'profile_screen.dart'; 
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
-                                         
+                                          
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
@@ -54,12 +55,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
           final userMap = data['user'];
           
           String displayName = 'Kullanıcı';
+          String? profileImageUrl;
+
           if (userMap is Map) {
             if (userMap['first_name'] != null && userMap['first_name'].toString().trim().isNotEmpty) {
               displayName = userMap['first_name'];
             } else if (userMap['username'] != null && userMap['username'].toString().trim().isNotEmpty) {
               displayName = userMap['username'];
             }
+            profileImageUrl = userMap['profile_image'];
           }
 
           final stats = data['statistics'] ?? {};
@@ -69,20 +73,60 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
           return SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(20.0),
+            padding: const EdgeInsets.only(top: 60.0, left: 20.0, right: 20.0, bottom: 20.0), // SafeArea olmadan düzgün durması için üstten boşluk verdik
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Merhaba, $displayName 👋',
-                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.black),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Merhaba, $displayName 👋',
+                            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.black),
+                          ),
+                          const SizedBox(height: 4),
+                          const Text(
+                            'Öğrenmeye kaldığın yerden devam et.',
+                            style: TextStyle(fontSize: 14, color: Colors.black54),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    GestureDetector(
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (context) => const ProfileScreen()),
+                        ).then((_) {
+                          _onRefresh();
+                        });
+                      },
+                      child: CircleAvatar(
+                        radius: 26,
+                        backgroundColor: AppTheme.primaryColor.withOpacity(0.15),
+                        backgroundImage: profileImageUrl != null && profileImageUrl.toString().trim().isNotEmpty
+                            ? NetworkImage(
+                                profileImageUrl.toString().startsWith('http') 
+                                    ? '$profileImageUrl?v=${DateTime.now().millisecondsSinceEpoch}' 
+                                    : 'http://127.0.0.1:8000$profileImageUrl?v=${DateTime.now().millisecondsSinceEpoch}'
+                              )
+                            : null,
+                        child: profileImageUrl == null || profileImageUrl.toString().trim().isEmpty
+                            ? const Icon(Icons.person, color: AppTheme.primaryColor, size: 28)
+                            : null,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Öğrenmeye kaldığın yerden devam et.',
-                  style: TextStyle(fontSize: 14, color: Colors.black54),
-                ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 32),
+                
+                // --- İSTATİSTİKLER ---
                 Row(
                   children: [
                     _buildStatCard(stats['completed_decks']?.toString() ?? '0', 'Tamamlanan\nDesteler'),
@@ -93,11 +137,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ],
                 ),
                 const SizedBox(height: 24),
+                
+                // --- KALDIĞIN YERDEN DEVAM ET ---
                 if (continueLearning != null) ...[
                   _buildSectionTitle('Kaldığın Yerden Devam Et', null),
                   _buildContinueLearningCard(continueLearning),
                   const SizedBox(height: 24),
                 ],
+                
+                // --- POPÜLER DESTELER ---
                 _buildSectionTitle('Popüler Desteler', 'Tümünü Gör ➔'),
                 popularDecks.isEmpty
                     ? _buildEmptyState('Henüz popüler bir deste bulunmuyor.')
@@ -105,6 +153,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         children: popularDecks.map((deck) => _buildDeckCard(deck)).toList(),
                       ),
                 const SizedBox(height: 24),
+                
+                // --- SON AKTİVİTELER ---
                 _buildSectionTitle('Son Aktiviteler', null),
                 recentActivities.isEmpty
                     ? _buildEmptyState('Henüz bir aktiviteniz yok.')

@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
@@ -230,56 +232,53 @@ class AuthService {
   }
 
   // AYARLARI GÜNCELLE
+  // auth_service.dart içindeki ilgili metot
+
   Future<bool> updateSettings({
     String? theme,
     bool? studyReminders,
     bool? quizNotifications,
+    bool? autoCardTransition,
     int? transitionDuration,
+    bool? shuffleCards,
+    bool? soundEffects,
+    bool? pronunciations,
   }) async {
     try {
-      final token = await getToken();
+      // Token'ı flutter_secure_storage'dan alıyoruz 
+      final token = await _storage.read(key: 'access_token');
+      
+      if (token == null) return false;
 
-      if (token == null) {
-        return false;
-      }
+      // Sadece gönderilen (null olmayan) değerleri JSON'a ekliyoruz
+      final Map<String, dynamic> bodyData = {};
+      
+      if (theme != null) bodyData['theme'] = theme;
+      if (studyReminders != null) bodyData['study_reminders'] = studyReminders;
+      if (quizNotifications != null) bodyData['quiz_notifications'] = quizNotifications;
+      if (autoCardTransition != null) bodyData['auto_card_transition'] = autoCardTransition;
+      if (transitionDuration != null) bodyData['transition_duration'] = transitionDuration;
+      if (shuffleCards != null) bodyData['shuffle_cards'] = shuffleCards;
+      if (soundEffects != null) bodyData['sound_effects'] = soundEffects;
+      if (pronunciations != null) bodyData['pronunciations'] = pronunciations;
 
-      final Map<String, dynamic> body = {};
-
-      if (theme != null) {
-        body['theme'] = theme;
-      }
-
-      if (studyReminders != null) {
-        body['study_reminders'] = studyReminders;
-      }
-
-      if (quizNotifications != null) {
-        body['quiz_notifications'] = quizNotifications;
-      }
-
-      if (transitionDuration != null) {
-        body['transition_duration'] = transitionDuration;
-      }
-
-      final response = await http.post(
-        Uri.parse(ApiConstants.settings),
+      final response = await http.patch(
+        Uri.parse(ApiConstants.settings), 
         headers: {
-          "Content-Type": "application/json",
-          "Authorization": "Bearer $token",
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
         },
-        body: jsonEncode(body),
+        body: jsonEncode(bodyData),
       );
 
-      if (response.statusCode == 200) {
+      if (response.statusCode == 200 || response.statusCode == 201) {
         return true;
+      } else {
+        debugPrint('Ayarlar güncellenemedi. Status: ${response.statusCode}, Body: ${response.body}');
+        return false;
       }
-
-      print("Ayarlar güncellenemedi: ${response.statusCode}");
-      print(response.body);
-
-      return false;
     } catch (e) {
-      print("Ayar güncelleme bağlantı hatası: $e");
+      debugPrint('Settings update error: $e');
       return false;
     }
   }
@@ -289,50 +288,49 @@ class AuthService {
     required String username,
     required String firstName,
     required String lastName,
-    dynamic imageFile, 
+    File? imageFile, 
   }) async {
     try {
-      final token = await getToken();
+      final token = await _storage.read(key: 'access_token'); 
       if (token == null) return false;
 
-      var request = http.MultipartRequest(
-        'PUT', 
-        Uri.parse(ApiConstants.getProfile), 
-      );
+      var uri = Uri.parse(ApiConstants.getProfile); 
+      
+      // Resim göndereceğimiz için MultipartRequest kullanıyoruz. 
+      var request = http.MultipartRequest('PUT', uri);
+      
+      // Yetkilendirme başlığı
+      request.headers['Authorization'] = 'Bearer $token';
 
-      request.headers.addAll({
-        'Authorization': 'Bearer $token',
-      });
-
+      // Metin (Text) alanları
       request.fields['username'] = username;
       request.fields['first_name'] = firstName;
       request.fields['last_name'] = lastName;
 
+      // EĞER KULLANICI YENİ BİR RESİM SEÇTİYSE
       if (imageFile != null) {
-        XFile file = imageFile as XFile; 
-        final bytes = await file.readAsBytes();
+        // DİKKAT: Buradaki 'profile_image' ismi Django modelindeki isimle BİREBİR aynı olmak zorundadır!
         request.files.add(
-          http.MultipartFile.fromBytes(
+          await http.MultipartFile.fromPath(
             'profile_image', 
-            bytes,
-            filename: file.name,
+            imageFile.path,
           ),
         );
       }
 
-      var streamedResponse = await request.send();
-      var response = await http.Response.fromStream(streamedResponse);
+      // İsteği gönder
+      var response = await request.send();
 
       if (response.statusCode == 200 || response.statusCode == 201) {
-        print("Profil başarıyla güncellendi!");
         return true;
+      } else {
+        // Eğer hata alırsan terminalde neyin yanlış olduğunu görmek için:
+        final errorBody = await response.stream.bytesToString();
+        debugPrint('Profil güncelleme hatası: HTTP ${response.statusCode} - $errorBody');
+        return false;
       }
-      
-      print("Güncelleme başarısız: ${response.statusCode}");
-      print(response.body);
-      return false;
     } catch (e) {
-      print("Profil güncellenirken hata: $e");
+      debugPrint('Profil güncelleme catch error: $e');
       return false;
     }
   }

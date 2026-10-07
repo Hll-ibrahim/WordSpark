@@ -6,6 +6,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework import status
 from django.utils import timezone
+from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.views import APIView
 from django.db.models import F
 from .models import QuizAnswer, QuizQuestion
@@ -17,11 +18,14 @@ from .serializers import (
     CardSerializer, 
     QuizSerializer,
     QuizQuestion,
+    UserProfileSerializer
+    
 )
 from django.utils import timezone
 from datetime import timedelta
 from django.core.exceptions import PermissionDenied
 from activity.models import FavoriteDeck, FavoriteCard, UserCardProgress, LearningActivity, StudySession
+from users.models import UserSettings
 
 class CategoryViewSet(viewsets.ModelViewSet):
     queryset = Category.objects.all()
@@ -446,7 +450,8 @@ class DashboardAPIView(APIView):
         return Response({
             'user': {
                 'first_name': first_name,
-                'username': username 
+                'username': username,
+                'profile_image': request.user.profile_image.url if request.user.profile_image else None
             },
             'statistics': {
                 'completed_decks': completed_deck_count,
@@ -459,31 +464,72 @@ class DashboardAPIView(APIView):
         })
 class UserProfileAPIView(APIView):
     permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def get(self, request):
         user = request.user
+        settings, created = UserSettings.objects.get_or_create(user=user)
+
         return Response({
             'username': user.username,
             'email': user.email,
             'first_name': user.first_name,
             'last_name': user.last_name,
-            'profile_image': user.profile_image.url if user.profile_image else None
+            'profile_image': user.profile_image.url if user.profile_image else None,
+            
+            'theme': settings.theme,
+            'study_reminders': settings.study_reminders,
+            'quiz_notifications': settings.quiz_notifications,
+            'auto_card_transition': settings.auto_card_transition,
+            'transition_duration': settings.transition_duration,
+            'shuffle_cards': settings.shuffle_cards,
+            'sound_effects': settings.sound_effects,
+            'pronunciations': settings.pronunciations,
         }, status=status.HTTP_200_OK)
 
     def put(self, request):
         user = request.user
+        settings, created = UserSettings.objects.get_or_create(user=user)
+        
         user.username = request.data.get('username', user.username)
         user.first_name = request.data.get('first_name', user.first_name)
         user.last_name = request.data.get('last_name', user.last_name)
         
+        # RESİM GÜNCELLEME İŞLEMİ
         if 'profile_image' in request.FILES:
             user.profile_image = request.FILES['profile_image']
             
         user.save()
+
+        # 2. USER SETTINGS TABLOSU GÜNCELLEMELERİ (Ayarlar)
+        # Sadece gönderilen alanları güncelliyoruz
+        settings.theme = request.data.get('theme', settings.theme)
+        
+        # Bool değerler için string "true"/"false" ihtimaline karşı güvenli çekim
+        def get_bool(key, default_val):
+            val = request.data.get(key)
+            if val is None: return default_val
+            if isinstance(val, str): return val.lower() == 'true'
+            return bool(val)
+
+        settings.study_reminders = get_bool('study_reminders', settings.study_reminders)
+        settings.quiz_notifications = get_bool('quiz_notifications', settings.quiz_notifications)
+        settings.auto_card_transition = get_bool('auto_card_transition', settings.auto_card_transition)
+        settings.shuffle_cards = get_bool('shuffle_cards', settings.shuffle_cards)
+        settings.sound_effects = get_bool('sound_effects', settings.sound_effects)
+        settings.pronunciations = get_bool('pronunciations', settings.pronunciations)
+
+        # Int değer çekimi
+        if 'transition_duration' in request.data:
+            settings.transition_duration = int(request.data['transition_duration'])
+
+        settings.save()
+
         return Response({
-            'message': 'Profil başarıyla güncellendi.',
+            'message': 'Profil ve ayarlar başarıyla güncellendi.',
             'username': user.username,
             'first_name': user.first_name,
             'last_name': user.last_name,
-            'profile_image': user.profile_image.url if user.profile_image else None
+            'profile_image': user.profile_image.url if user.profile_image else None,
+            'theme': settings.theme,
         }, status=status.HTTP_200_OK)
