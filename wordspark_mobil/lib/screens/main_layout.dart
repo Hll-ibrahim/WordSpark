@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import 'dashboard_screen.dart';
+import 'learn_screen.dart';
 
 class FavoritesPlaceholder extends StatelessWidget { const FavoritesPlaceholder({super.key}); @override Widget build(BuildContext context) => const Center(child: Text('Favoriler Gelecek')); }
-class LearnPlaceholder extends StatelessWidget { const LearnPlaceholder({super.key}); @override Widget build(BuildContext context) => const Center(child: Text('Öğren (Kartlar) Gelecek')); }
 class MyDecksPlaceholder extends StatelessWidget { const MyDecksPlaceholder({super.key}); @override Widget build(BuildContext context) => const Center(child: Text('Destelerim Gelecek')); }
 class PremiumPlaceholder extends StatelessWidget { const PremiumPlaceholder({super.key}); @override Widget build(BuildContext context) => const Center(child: Text('Premium Gelecek')); }
+class StatsPlaceholder extends StatelessWidget { const StatsPlaceholder({super.key}); @override Widget build(BuildContext context) => const Center(child: Text('İstatistikler Gelecek')); }
 
 class MainLayout extends StatefulWidget {
   const MainLayout({super.key});
@@ -20,9 +21,9 @@ class _MainLayoutState extends State<MainLayout> {
   final List<Widget> _pages = [
     const DashboardScreen(),
     const FavoritesPlaceholder(),
-    const LearnPlaceholder(),  
-    const MyDecksPlaceholder(),  
-    const PremiumPlaceholder(),  
+    const LearnScreen(), 
+    const MyDecksPlaceholder(),
+    const PremiumPlaceholder(),
   ];
 
   void _onItemTapped(int index) {
@@ -31,10 +32,23 @@ class _MainLayoutState extends State<MainLayout> {
     });
   }
 
+  PreferredSizeWidget _buildAppBar() {
+    return AppBar(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      title: const Text(
+        'WordSpark',
+        style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold, fontSize: 22),
+      ),
+      centerTitle: true,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.backgroundColorLight,
+      appBar: _currentIndex == 2 ? null : _buildAppBar(),
       body: IndexedStack(
         index: _currentIndex,
         children: _pages,
