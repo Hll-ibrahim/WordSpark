@@ -1,34 +1,46 @@
 import 'package:flutter/material.dart';
-import '../core/theme.dart';
+import '../services/card_service.dart';
 import 'learn_screen.dart'; 
 
-class DeckCardsScreen extends StatelessWidget {
+class DeckCardsScreen extends StatefulWidget {
   final Deck deck;
 
   const DeckCardsScreen({super.key, required this.deck});
 
   @override
+  State<DeckCardsScreen> createState() => _DeckCardsScreenState();
+}
+
+class _DeckCardsScreenState extends State<DeckCardsScreen> {
+  List<dynamic> _cards = [];
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchCards();
+  }
+
+  // --- API'DEN KARTLARI ÇEKEN FONKSİYON ---
+  Future<void> _fetchCards() async {
+    try {
+      final fetchedCards = await CardService().getCards(deckId: int.parse(widget.deck.id));
+      if (mounted) {
+        setState(() {
+          _cards = fetchedCards ?? [];
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+      print("Kartlar çekilirken hata oluştu: $e");
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final List<Map<String, dynamic>> sampleWords = [
-      {"front": "Apple", "back": "Elma"},
-      {"front": "School", "back": "Okul"},
-      {"front": "Book", "back": "Kitap"},
-      {"front": "Pencil", "back": "Kalem"},
-      {"front": "Table", "back": "Masa"},
-      {"front": "Chair", "back": "Sandalye"},
-      {"front": "Window", "back": "Pencere"},
-      {"front": "Door", "back": "Kapı"},
-    ];
-
-    final List<Map<String, dynamic>> dummyCards = List.generate(deck.cardCount, (index) {
-      final word = sampleWords[index % sampleWords.length];
-      return {
-        "front": word["front"],
-        "back": word["back"],
-        "isFavorite": index % 4 == 0, 
-      };
-    });
-
     return Scaffold(
       backgroundColor: const Color(0xFFF4F6F8),
       appBar: AppBar(
@@ -39,30 +51,38 @@ class DeckCardsScreen extends StatelessWidget {
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
-          "${deck.title} (${deck.cardCount})",
+          "${widget.deck.title} (${_cards.length})", // API'den gelen sayıya bağlandı
           style: const TextStyle(color: Colors.black87, fontWeight: FontWeight.bold, fontSize: 20),
         ),
         centerTitle: true,
       ),
-      body: ListView.builder(
-        padding: const EdgeInsets.all(20),
-        itemCount: dummyCards.length,
-        itemBuilder: (context, index) {
-          final card = dummyCards[index];
-          return _buildListItem(
-            label: "Kart ${index + 1}",
-            frontWord: card["front"],
-            backWord: card["back"],
-            isFavorite: card["isFavorite"],
-          );
-        },
-      ),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator()) // Yüklenirken dönen çark
+          : _cards.isEmpty
+              ? const Center(
+                  child: Text(
+                    "Bu destede henüz hiç kart yok.",
+                    style: TextStyle(fontSize: 16, color: Colors.grey),
+                  ),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.all(20),
+                  itemCount: _cards.length,
+                  itemBuilder: (context, index) {
+                    final card = _cards[index];
+                    return _buildListItem(
+                      label: "Kart ${index + 1}",
+                      frontWord: card["front"] ?? '',
+                      backWord: card["back"] ?? '',
+                      isFavorite: card["is_favorited"] ?? false,
+                    );
+                  },
+                ),
     );
   }
-
   Widget _buildListItem({required String label, required String frontWord, required String backWord, bool isFavorite = false}) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 16), // Kartlar arası boşluk
+      margin: const EdgeInsets.only(bottom: 16), 
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -70,7 +90,7 @@ class DeckCardsScreen extends StatelessWidget {
         border: Border.all(color: Colors.grey.shade200),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
+            color: Colors.black.withOpacity(0.02),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -79,7 +99,6 @@ class DeckCardsScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Üst Kısım: Kart Numarası ve Kalp
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [

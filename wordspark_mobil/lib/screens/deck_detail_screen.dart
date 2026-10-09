@@ -1,12 +1,43 @@
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
+import '../services/card_service.dart';
 import 'learn_screen.dart'; 
 import 'deck_cards_screen.dart';
+import 'create_card_screen.dart';
 
-class DeckDetailScreen extends StatelessWidget {
+class DeckDetailScreen extends StatefulWidget {
   final Deck deck;
 
   const DeckDetailScreen({super.key, required this.deck});
+
+  @override
+  State<DeckDetailScreen> createState() => _DeckDetailScreenState();
+}
+
+class _DeckDetailScreenState extends State<DeckDetailScreen> {
+  List<dynamic> _deckCards = [];
+  bool _isLoadingCards = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchDeckCards();
+  }
+  Future<void> _fetchDeckCards() async {
+    try {
+      final cards = await CardService().getCards(deckId: int.parse(widget.deck.id));
+      if (mounted) {
+        setState(() {
+          _deckCards = cards ?? [];
+          _isLoadingCards = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoadingCards = false);
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -32,24 +63,24 @@ class DeckDetailScreen extends StatelessWidget {
           children: [
             // Başlık
             Text(
-              deck.title,
+              widget.deck.title,
               style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
             ),
             const SizedBox(height: 8),
             
             // Alt Bilgi
             Text(
-              "${deck.difficulty} Seviye • ${deck.cardCount} Kart • Oluşturan: ${deck.isMine ? 'Sen' : 'Topluluk'}",
+              "${widget.deck.difficulty} Seviye • ${_deckCards.length} Kart • Oluşturan: ${widget.deck.isMine ? 'Sen' : 'Topluluk'}",
               style: TextStyle(color: Colors.blueGrey.shade400, fontSize: 14),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20), 
 
             // Açıklama Metni
             Text(
-              "Bu deste, günlük hayatta sık kullanılan İngilizce kelimeleri öğrenmenize yardımcı olur. Kartları çalışabilir ve ardından quiz ile kendinizi test edebilirsiniz.",
+              "Bu deste, günlük hayatta sık kullanılan kelimeleri öğrenmenize yardımcı olur. Kartları çalışabilir ve ardından quiz ile kendinizi test edebilirsiniz.",
               style: TextStyle(fontSize: 15, height: 1.5, color: Colors.blueGrey.shade700),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20), 
 
             // İstatistik Kartları
             GridView.count(
@@ -60,43 +91,73 @@ class DeckDetailScreen extends StatelessWidget {
               mainAxisSpacing: 12,
               childAspectRatio: 2.2,
               children: [
-                _buildStatCard(Icons.layers, "Toplam Kart", "${deck.cardCount}"),
-                _buildStatCard(Icons.bar_chart, "Zorluk Seviyesi", deck.difficulty),
-                _buildStatCard(Icons.access_time, "Tahmini Süre", "${(deck.cardCount * 0.1).toInt()} dk"),
-                _buildStatCard(Icons.menu_book, "Kategori", deck.category),
+                _buildStatCard(Icons.layers, "Toplam Kart", "${_deckCards.length}"),
+                _buildStatCard(Icons.bar_chart, "Zorluk Seviyesi", widget.deck.difficulty),
+                _buildStatCard(Icons.access_time, "Tahmini Süre", "${(_deckCards.length * 0.1).toInt()} dk"),
+                _buildStatCard(Icons.menu_book, "Kategori", widget.deck.category),
               ],
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 12), 
 
-            // Aksiyon Butonları 
+            // Aksiyon Butonları
             SizedBox(
               width: double.infinity,
               child: _buildActionButton(
                 "Quiz Başlat", 
                 isPrimary: true,
-                height: 60,
-                fontSize: 16,
+                height: 56,
+                fontSize: 15,
+                icon: Icons.quiz_rounded,
+                onPressed: () {},
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
+            
             Row(
               children: [
                 Expanded(
-                  child: _buildActionButton("Öğrenmeye Başla"),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
                   child: _buildActionButton(
-                    "Favorilere Ekle", 
-                    icon: deck.isFavorite ? Icons.favorite : Icons.favorite_border,
-                    baseIconColor: deck.isFavorite ? Colors.redAccent : Colors.black87,
+                    "Öğren", 
+                    fontSize: 13,
+                    height: 50,
+                    onPressed: () {},
                   ),
                 ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _buildActionButton(
+                    "Favori", 
+                    fontSize: 13,
+                    height: 50,
+                    icon: widget.deck.isFavorite ? Icons.favorite : Icons.favorite_border,
+                    baseIconColor: widget.deck.isFavorite ? Colors.redAccent : Colors.black87,
+                    onPressed: () {},
+                  ),
+                ),
+                if (widget.deck.isMine) ...[
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _buildActionButton(
+                      "Kart Ekle", 
+                      fontSize: 13,
+                      height: 50,
+                      onPressed: () async {
+                        final added = await Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => CreateCardScreen(deckId: widget.deck.id),
+                          ),
+                        );
+                        _fetchDeckCards(); 
+                      },
+                    ),
+                  ),
+                ],
               ],
             ),
-            const SizedBox(height: 36),
+            const SizedBox(height: 32),
 
-            // Kart Önizlemesi Alanı
+            // Kart Önizlemesi Alanı Başlığı
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -109,9 +170,9 @@ class DeckDetailScreen extends StatelessWidget {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (context) => DeckCardsScreen(deck: deck),
+                        builder: (context) => DeckCardsScreen(deck: widget.deck),
                       ),
-                    );
+                    ).then((_) => _fetchDeckCards());
                   },
                   style: TextButton.styleFrom(
                     padding: EdgeInsets.zero,
@@ -127,20 +188,35 @@ class DeckDetailScreen extends StatelessWidget {
             ),
             const SizedBox(height: 16),
 
-            GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisSpacing: 16,
-              mainAxisSpacing: 16,
-              childAspectRatio: 0.95, 
-              children: [
-                _buildPreviewCard("Kart 1", "Apple", "Elma", isFavorite: true),
-                _buildPreviewCard("Kart 2", "School", "Okul", isFavorite: false),
-                _buildPreviewCard("Kart 3", "Book", "Kitap", isFavorite: false),
-                _buildPreviewCard("Kart 4", "Pencil", "Kalem", isFavorite: true),
-              ],
-            ),
+            // --- DİNAMİK KART LİSTESİ (Önizleme) ---
+            _isLoadingCards
+                ? const Center(child: CircularProgressIndicator())
+                : _deckCards.isEmpty
+                    ? Container(
+                        padding: const EdgeInsets.all(20),
+                        alignment: Alignment.center,
+                        child: Text("Bu destede henüz kart yok.", style: TextStyle(color: Colors.grey.shade600)),
+                      )
+                    : GridView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: _deckCards.length > 4 ? 4 : _deckCards.length,
+                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2, 
+                          crossAxisSpacing: 16,
+                          mainAxisSpacing: 16,
+                          childAspectRatio: 0.95,
+                        ),
+                        itemBuilder: (context, index) {
+                          final card = _deckCards[index];
+                          return _buildPreviewCard(
+                            "Kart ${index + 1}",
+                            card['front'] ?? '',
+                            card['back'] ?? '',
+                            isFavorite: card['is_favorited'] ?? false,
+                          );
+                        },
+                      ),
             const SizedBox(height: 40),
           ],
         ),
@@ -186,8 +262,9 @@ class DeckDetailScreen extends StatelessWidget {
     bool isPrimary = false, 
     IconData? icon, 
     Color? baseIconColor,
-    double height = 54,
+    double height = 50,
     double fontSize = 13,
+    VoidCallback? onPressed, 
   }) {
     return Container(
       height: height,
@@ -196,24 +273,24 @@ class DeckDetailScreen extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         border: isPrimary ? null : Border.all(color: Colors.grey.shade300),
         boxShadow: isPrimary
-            ? [BoxShadow(color: AppTheme.primaryColor.withValues(alpha: 0.3), blurRadius: 8, offset: const Offset(0, 3))]
+            ? [BoxShadow(color: AppTheme.primaryColor.withOpacity(0.3), blurRadius: 8, offset: const Offset(0, 3))]
             : [],
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
-          onTap: () {},
+          onTap: onPressed, 
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (icon != null) ...[
                 Icon(
                   icon,
-                  size: 20,
+                  size: 18,
                   color: isPrimary ? Colors.white : baseIconColor,
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 4),
               ],
               Text(
                 text,
@@ -240,7 +317,7 @@ class DeckDetailScreen extends StatelessWidget {
         border: Border.all(color: Colors.grey.shade200),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
+            color: Colors.black.withOpacity(0.02),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -248,23 +325,18 @@ class DeckDetailScreen extends StatelessWidget {
       ),
       child: Column(
         children: [
-          // Kart Başlığı ve Kalp İkonu
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(label, style: TextStyle(fontSize: 11, color: Colors.blueGrey.shade400)),
-              InkWell(
-                onTap: () {}, 
-                child: Icon(
-                  isFavorite ? Icons.favorite : Icons.favorite_border,
-                  size: 18,
-                  color: isFavorite ? Colors.redAccent : Colors.grey.shade400,
-                ),
+              Icon(
+                isFavorite ? Icons.favorite : Icons.favorite_border,
+                size: 18,
+                color: isFavorite ? Colors.redAccent : Colors.grey.shade400,
               ),
             ],
           ),
           const Spacer(),
-          // Ön Yüz (İngilizce Kelime)
           Text(
             frontWord,
             style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
@@ -273,10 +345,8 @@ class DeckDetailScreen extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
           ),
           const SizedBox(height: 8),
-          // Ortadaki Ayırıcı Çizgi
           Divider(color: Colors.grey.shade200, thickness: 1, height: 1),
           const SizedBox(height: 8),
-          // Arka Yüz (Arkası ve Türkçe Kelime)
           Text("Arkası", style: TextStyle(fontSize: 10, color: Colors.blueGrey.shade400)),
           const SizedBox(height: 2),
           Text(

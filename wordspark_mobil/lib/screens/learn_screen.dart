@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import '../core/theme.dart'; 
+import '../services/card_service.dart';
 import 'deck_detail_screen.dart';
 
-// 1. Veri Modeli
 class Deck {
   final String id;
   final String title;
@@ -35,19 +35,8 @@ class LearnScreen extends StatefulWidget {
 }
 
 class _LearnScreenState extends State<LearnScreen> {
-  // 2. Geçici Veriler (Dummy Data)
-  final List<Deck> dummyDecks = [
-    Deck(id: '1', title: 'Temel İngilizce', cardCount: 250, difficulty: 'Başlangıç', category: 'Günlük Dil', isFavorite: true, isMine: true, createdAt: DateTime.now().subtract(const Duration(days: 10)), popularityScore: 1500),
-    Deck(id: '2', title: 'Türkçe Kelimeler', cardCount: 250, difficulty: 'Başlangıç', category: 'Günlük Dil', isFavorite: true, isMine: true, createdAt: DateTime.now().subtract(const Duration(days: 5)), popularityScore: 800),
-    Deck(id: '3', title: 'TOEFL Kelimeleri', cardCount: 350, difficulty: 'İleri', category: 'TOEFL', isFavorite: false, isMine: false, createdAt: DateTime.now().subtract(const Duration(days: 20)), popularityScore: 5000),
-    Deck(id: '4', title: 'İş İngilizcesi', cardCount: 200, difficulty: 'Orta', category: 'YDS', isFavorite: false, isMine: false, createdAt: DateTime.now().subtract(const Duration(days: 2)), popularityScore: 300),
-    Deck(id: '5', title: 'YDS Phrasal Verbs', cardCount: 150, difficulty: 'Orta', category: 'YDS', isFavorite: true, isMine: true, createdAt: DateTime.now().subtract(const Duration(days: 1)), popularityScore: 1200),
-    Deck(id: '6', title: 'TOEFL Advanced Vocab', cardCount: 600, difficulty: 'İleri', category: 'TOEFL', isFavorite: false, isMine: false, createdAt: DateTime.now().subtract(const Duration(days: 30)), popularityScore: 8500),
-    Deck(id: '7', title: 'B1-B2 Günlük İfadeler', cardCount: 200, difficulty: 'Orta', category: 'Günlük Dil', isFavorite: true, isMine: false, createdAt: DateTime.now().subtract(const Duration(days: 10)), popularityScore: 2400),
-    Deck(id: '8', title: 'İleri Seviye Günlük Dil', cardCount: 300, difficulty: 'İleri', category: 'Günlük Dil', isFavorite: false, isMine: false, createdAt: DateTime.now().subtract(const Duration(days: 20)), popularityScore: 1100),
-    Deck(id: '9', title: 'TOEFL Başlangıç Listesi', cardCount: 100, difficulty: 'Başlangıç', category: 'TOEFL', isFavorite: false, isMine: false, createdAt: DateTime.now().subtract(const Duration(days: 3)), popularityScore: 900),
-    Deck(id: '10', title: 'YDS Gramer Odaklı', cardCount: 250, difficulty: 'Orta', category: 'YDS', isFavorite: true, isMine: false, createdAt: DateTime.now().subtract(const Duration(days: 8)), popularityScore: 4100),
-  ];
+  List<Deck> _apiDecks = [];
+  bool _isLoading = true;
 
   String searchQuery = '';
   String? selectedOwnership; 
@@ -55,9 +44,68 @@ class _LearnScreenState extends State<LearnScreen> {
   String? selectedCategory; 
   String selectedSort = 'En Yeniler';
 
+  @override
+  void initState() {
+    super.initState();
+    _fetchDecks();
+  }
+
+  // API'den Tüm Desteleri Çeken Fonksiyon
+  Future<void> _fetchDecks() async {
+    try {
+      final List<dynamic>? decksData = await CardService().getDecks();
+      if (mounted) {
+        if (decksData != null) {
+          setState(() {
+            _apiDecks = decksData.map((deck) {
+              // Kategoriyi ayrıştır (Map veya String olabilir)
+              String categoryName = 'Genel';
+              if (deck['category'] != null) {
+                if (deck['category'] is Map) {
+                  categoryName = deck['category']['name'] ?? 'Genel';
+                } else {
+                  categoryName = deck['category'].toString();
+                }
+              }
+
+              // Zorluk Seviyesini Gösterime Uygun Çevir
+              String difficulty = deck['difficulty_level'] ?? 'beginner';
+              String displayDiff = 'Başlangıç';
+              if (difficulty == 'intermediate' || difficulty == 'orta' || difficulty == 'Orta') {
+                displayDiff = 'Orta';
+              } else if (difficulty == 'advanced' || difficulty == 'ileri' || difficulty == 'İleri') {
+                displayDiff = 'İleri';
+              }
+
+              return Deck(
+                id: (deck['id'] ?? 0).toString(),
+                title: deck['title'] ?? 'İsimsiz Deste',
+                cardCount: deck['card_count'] ?? 0,
+                difficulty: displayDiff,
+                category: categoryName,
+                isFavorite: deck['is_favorited'] ?? false,
+                isMine: deck['is_owner'] ?? false,
+                createdAt: deck['created_at'] != null ? DateTime.parse(deck['created_at']) : DateTime.now(),
+                popularityScore: 0, // Gelecekte eklenebilir
+              );
+            }).toList();
+            _isLoading = false;
+          });
+        } else {
+          setState(() => _isLoading = false);
+        }
+      }
+    } catch (e) {
+      print("Desteler çekilirken hata: $e");
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
   // Filtreleme ve Sıralama Fonksiyonu
   List<Deck> get filteredAndSortedDecks {
-    List<Deck> filtered = dummyDecks.where((deck) {
+    List<Deck> filtered = _apiDecks.where((deck) {
       bool matchSearch = deck.title.toLowerCase().contains(searchQuery.toLowerCase());
       
       bool matchOwnership = true;
@@ -195,7 +243,8 @@ class _LearnScreenState extends State<LearnScreen> {
                     _buildModernDropdown(
                       title: "Kategori",
                       value: selectedCategory ?? 'Tümü',
-                      items: ['Tümü', 'TOEFL', 'YDS', 'Günlük Dil'],
+                      // Not: Kategorileri dinamik yapmak istersen daha sonra API'den de çekebiliriz. Şimdilik tasarımındaki gibi.
+                      items: ['Tümü', 'TOEFL', 'YDS', 'Günlük Dil', 'Genel'],
                       onChanged: (val) => setModalState(() => selectedCategory = val == 'Tümü' ? null : val),
                     ),
 
@@ -216,7 +265,7 @@ class _LearnScreenState extends State<LearnScreen> {
                                 selectedCategory = null;
                                 selectedSort = 'En Yeniler';
                               });
-                              setState(() {}); // Ekranda filtreleri anında sıfırla
+                              setState(() {}); 
                             },
                             child: Text("Temizle", style: TextStyle(color: Colors.grey.shade800, fontWeight: FontWeight.bold)),
                           ),
@@ -231,8 +280,8 @@ class _LearnScreenState extends State<LearnScreen> {
                               elevation: 0,
                             ),
                             onPressed: () {
-                              setState(() {}); // Listeyi güncelle
-                              Navigator.pop(context); // Menüyü kapat
+                              setState(() {}); 
+                              Navigator.pop(context); 
                             },
                             child: const Text("Uygula", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
                           ),
@@ -257,120 +306,122 @@ class _LearnScreenState extends State<LearnScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF4F6F8),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  const Text(
-                    "WordSpark",
-                    style: TextStyle(
-                      color: Color(0xFF1E293B),
-                      fontSize: 24,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Container(
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.03),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
+        child: _isLoading 
+            ? const Center(child: CircularProgressIndicator()) 
+            : SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        const Text(
+                          "WordSpark",
+                          style: TextStyle(
+                            color: Color(0xFF1E293B),
+                            fontSize: 24,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.5,
                           ),
-                        ],
-                      ),
-                      child: TextField(
-                        onChanged: (value) {
-                          setState(() {
-                            searchQuery = value;
-                          });
-                        },
-                        decoration: InputDecoration(
-                          hintText: "Deste Ara...",
-                          hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
-                          prefixIcon: Icon(Icons.search, color: Colors.grey.shade400, size: 22),
-                          border: InputBorder.none,
-                          contentPadding: const EdgeInsets.symmetric(vertical: 12),
                         ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 32),
-              Text(
-                "Öğren",
-                style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.blueGrey.shade900),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                "Çalışmak istediğiniz desteyi seçin.",
-                style: TextStyle(color: Colors.blueGrey.shade400, fontSize: 15),
-              ),
-              const SizedBox(height: 28),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    "Tüm Desteler",
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.blueGrey.shade800),
-                  ),
-                  Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(8),
-                      onTap: _showFilterModal, // Doğru kullanım
-                      child: Padding(
-                        padding: const EdgeInsets.all(8.0),
-                        child: Row(
-                          children: [
-                            Text("Filtrele", style: TextStyle(color: Colors.blueGrey.shade600, fontWeight: FontWeight.w600)),
-                            const SizedBox(width: 4),
-                            Icon(Icons.tune, color: Colors.blueGrey.shade600, size: 20),
-                          ],
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Container(
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(12),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.03),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                            child: TextField(
+                              onChanged: (value) {
+                                setState(() {
+                                  searchQuery = value;
+                                });
+                              },
+                              decoration: InputDecoration(
+                                hintText: "Deste Ara...",
+                                hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
+                                prefixIcon: Icon(Icons.search, color: Colors.grey.shade400, size: 22),
+                                border: InputBorder.none,
+                                contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
+                      ],
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              displayDecks.isEmpty
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(40.0),
-                        child: Column(
-                          children: [
-                            Icon(Icons.search_off, size: 48, color: Colors.grey.shade300),
-                            const SizedBox(height: 16),
-                            Text("Sonuç bulunamadı.", style: TextStyle(color: Colors.grey.shade500, fontSize: 16)),
-                          ],
+                    const SizedBox(height: 32),
+                    Text(
+                      "Öğren",
+                      style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.blueGrey.shade900),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      "Çalışmak istediğiniz desteyi seçin.",
+                      style: TextStyle(color: Colors.blueGrey.shade400, fontSize: 15),
+                    ),
+                    const SizedBox(height: 28),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          "Tüm Desteler",
+                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.blueGrey.shade800),
                         ),
-                      ),
-                    )
-                  : ListView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: displayDecks.length,
-                      itemBuilder: (context, index) {
-                        final deck = displayDecks[index];
-                        return _buildDeckCard(deck);
-                      },
+                        Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(8),
+                            onTap: _showFilterModal, 
+                            child: Padding(
+                              padding: const EdgeInsets.all(8.0),
+                              child: Row(
+                                children: [
+                                  Text("Filtrele", style: TextStyle(color: Colors.blueGrey.shade600, fontWeight: FontWeight.w600)),
+                                  const SizedBox(width: 4),
+                                  Icon(Icons.tune, color: Colors.blueGrey.shade600, size: 20),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-              const SizedBox(height: 80),
-            ],
-          ),
-        ),
+                    const SizedBox(height: 12),
+                    displayDecks.isEmpty
+                        ? Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(40.0),
+                              child: Column(
+                                children: [
+                                  Icon(Icons.search_off, size: 48, color: Colors.grey.shade300),
+                                  const SizedBox(height: 16),
+                                  Text("Sonuç bulunamadı.", style: TextStyle(color: Colors.grey.shade500, fontSize: 16)),
+                                ],
+                              ),
+                            ),
+                          )
+                        : ListView.builder(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            itemCount: displayDecks.length,
+                            itemBuilder: (context, index) {
+                              final deck = displayDecks[index];
+                              return _buildDeckCard(deck);
+                            },
+                          ),
+                    const SizedBox(height: 80),
+                  ],
+                ),
+              ),
       ),
     );
   }
@@ -383,7 +434,9 @@ class _LearnScreenState extends State<LearnScreen> {
           MaterialPageRoute(
             builder: (context) => DeckDetailScreen(deck: deck),
           ),
-        );
+        ).then((_) {
+          _fetchDecks(); 
+        });
       },
       child: Container(
         margin: const EdgeInsets.only(bottom: 16),

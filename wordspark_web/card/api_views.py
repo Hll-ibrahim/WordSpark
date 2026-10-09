@@ -42,21 +42,14 @@ class DeckViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
-        
-        # 1. Herkese açık olanlar VE kullanıcının kendi desteleri
+
         qs = Deck.objects.filter(Q(visibility='public') | Q(creator=user))
-        
-        # 2. Serializer'ın beklediği "card_count" değerini hesapla
         qs = qs.annotate(card_count=Count('cards'))
-        
-        # 3. is_favorited alanı için varsayılan değer (Hata vermemesi için)
-        # Gerçek favori kontrolü activity app'indeki modele bağlıdır. Şimdilik False dönüyoruz.
         qs = qs.annotate(is_favorited=Value(False, output_field=BooleanField()))
         
         return qs
 
     def perform_create(self, serializer):
-        # Deste oluşturulurken creator otomatik atanır
         serializer.save(creator=self.request.user)
         
     @action(detail=True, methods=['post'])
@@ -82,17 +75,24 @@ class CardViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = Card.objects.all()
-        
-        # Flutter'dan deste ID'sine göre kartları filtrelemek için
-        deck_id = self.request.query_params.get('deck_id')
+        deck_id = self.request.query_params.get('deck')
         if deck_id:
             qs = qs.filter(deck_id=deck_id)
-            
-        # Serializer'ın beklediği is_favorited alanı
         qs = qs.annotate(is_favorited=Value(False, output_field=BooleanField()))
         
         return qs
-    
+    def perform_create(self, serializer):
+        deck = serializer.validated_data.get('deck')
+        
+        if not deck:
+            raise PermissionDenied('deck gönderilmedi.')
+            
+        # Sahiplik kontrolü
+        if deck.creator_id != self.request.user.id:
+            raise PermissionDenied("Bu desteye kart ekleme yetkiniz yok.")
+
+        serializer.save()
+        
     @action(detail=True, methods=['post'], url_path='review')
     def review(self, request, pk=None):
         card = self.get_object()

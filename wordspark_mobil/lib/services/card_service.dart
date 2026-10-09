@@ -23,9 +23,15 @@ class CardService {
         Uri.parse(ApiConstants.categories),
         headers: await _headers(),
       );
-
       if (response.statusCode == 200) {
-        return jsonDecode(response.body);
+        final decodedData = jsonDecode(utf8.decode(response.bodyBytes));
+        
+        if (decodedData is Map<String, dynamic> && decodedData.containsKey('results')) {
+          return decodedData['results'];
+        } 
+        else if (decodedData is List) {
+          return decodedData;
+        }
       }
 
       print("Kategoriler alınamadı: ${response.statusCode}");
@@ -112,7 +118,14 @@ class CardService {
       );
 
       if (response.statusCode == 200) {
-        return jsonDecode(response.body);
+        final decodedData = jsonDecode(utf8.decode(response.bodyBytes));
+      
+        if (decodedData is Map<String, dynamic> && decodedData.containsKey('results')) {
+          return decodedData['results'];
+        } 
+        else if (decodedData is List) {
+          return decodedData;
+        }
       }
 
       print("Desteler alınamadı: ${response.statusCode}");
@@ -234,29 +247,33 @@ class CardService {
   Future<List<dynamic>?> getCards({int? deckId}) async {
     try {
       String url = ApiConstants.cards;
-
+      
+      // Parametre eklerken 'deck' kullanıyoruz
       if (deckId != null) {
-        url += "?deck_id=$deckId";
+        url += '?deck=$deckId';
       }
 
       final response = await http.get(
         Uri.parse(url),
         headers: await _headers(),
       );
-
+      
       if (response.statusCode == 200) {
-        return jsonDecode(response.body);
+        final decodedData = jsonDecode(response.body);
+        
+        if (decodedData is Map<String, dynamic> && decodedData.containsKey('results')) {
+          return decodedData['results'] as List<dynamic>;
+        } else if (decodedData is List<dynamic>) {
+          return decodedData;
+        }
       }
-
-      print("Kartlar alınamadı: ${response.statusCode}");
-      print(response.body);
-      return null;
+      return [];
     } catch (e) {
       print("Kart bağlantı hatası: $e");
       return null;
     }
   }
-
+  
   Future<Map<String, dynamic>?> getCard(int cardId) async {
     try {
       final response = await http.get(

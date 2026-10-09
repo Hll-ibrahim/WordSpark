@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import 'dashboard_screen.dart';
 import 'learn_screen.dart';
+import 'my_deck_screen.dart';
 
 class FavoritesPlaceholder extends StatelessWidget { const FavoritesPlaceholder({super.key}); @override Widget build(BuildContext context) => const Center(child: Text('Favoriler Gelecek')); }
-class MyDecksPlaceholder extends StatelessWidget { const MyDecksPlaceholder({super.key}); @override Widget build(BuildContext context) => const Center(child: Text('Destelerim Gelecek')); }
 class PremiumPlaceholder extends StatelessWidget { const PremiumPlaceholder({super.key}); @override Widget build(BuildContext context) => const Center(child: Text('Premium Gelecek')); }
 class StatsPlaceholder extends StatelessWidget { const StatsPlaceholder({super.key}); @override Widget build(BuildContext context) => const Center(child: Text('İstatistikler Gelecek')); }
 
@@ -22,7 +22,7 @@ class _MainLayoutState extends State<MainLayout> {
     const DashboardScreen(),
     const FavoritesPlaceholder(),
     const LearnScreen(), 
-    const MyDecksPlaceholder(),
+    const MyDecksScreen(),
     const PremiumPlaceholder(),
   ];
 

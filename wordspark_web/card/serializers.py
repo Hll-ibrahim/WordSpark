@@ -42,6 +42,7 @@ class CardSerializer(serializers.ModelSerializer):
             'created_at',
             'is_favorited',
         ]
+        
 class CardSummarySerializer(serializers.ModelSerializer):
     class Meta:
         model = Card
