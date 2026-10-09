@@ -4,6 +4,7 @@ import '../services/card_service.dart';
 import 'learn_screen.dart'; 
 import 'deck_cards_screen.dart';
 import 'create_card_screen.dart';
+import 'study_screen.dart';
 
 class DeckDetailScreen extends StatefulWidget {
   final Deck deck;
@@ -23,6 +24,7 @@ class _DeckDetailScreenState extends State<DeckDetailScreen> {
     super.initState();
     _fetchDeckCards();
   }
+
   Future<void> _fetchDeckCards() async {
     try {
       final cards = await CardService().getCards(deckId: int.parse(widget.deck.id));
@@ -117,10 +119,17 @@ class _DeckDetailScreenState extends State<DeckDetailScreen> {
               children: [
                 Expanded(
                   child: _buildActionButton(
-                    "Öğren", 
+                    "Öğrenmeye Başla",
                     fontSize: 13,
                     height: 50,
-                    onPressed: () {},
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => StudyScreen(deck: widget.deck),
+                        ),
+                      );
+                    },
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -148,7 +157,9 @@ class _DeckDetailScreenState extends State<DeckDetailScreen> {
                             builder: (context) => CreateCardScreen(deckId: widget.deck.id),
                           ),
                         );
-                        _fetchDeckCards(); 
+                        if (added == true) {
+                          _fetchDeckCards();
+                        }
                       },
                     ),
                   ),
@@ -280,7 +291,7 @@ class _DeckDetailScreenState extends State<DeckDetailScreen> {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
-          onTap: onPressed, 
+          onTap: onPressed ?? () {}, 
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
