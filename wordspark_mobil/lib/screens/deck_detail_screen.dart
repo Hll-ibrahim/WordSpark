@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import 'learn_screen.dart'; 
 import 'deck_cards_screen.dart';
+import 'study_screen.dart';
 
 class DeckDetailScreen extends StatelessWidget {
   final Deck deck;
@@ -82,7 +83,17 @@ class DeckDetailScreen extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: _buildActionButton("Öğrenmeye Başla"),
+                  child: _buildActionButton(
+                    "Öğrenmeye Başla",
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => StudyScreen(deck: deck),
+                        ),
+                      );
+                    },
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -188,6 +199,7 @@ class DeckDetailScreen extends StatelessWidget {
     Color? baseIconColor,
     double height = 54,
     double fontSize = 13,
+    VoidCallback? onTap,
   }) {
     return Container(
       height: height,
@@ -203,7 +215,7 @@ class DeckDetailScreen extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
-          onTap: () {},
+          onTap: onTap ?? () {},
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
