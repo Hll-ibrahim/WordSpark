@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/theme.dart'; 
+import 'deck_detail_screen.dart';
 
 // 1. Veri Modeli
 class Deck {
@@ -41,11 +42,11 @@ class _LearnScreenState extends State<LearnScreen> {
     Deck(id: '3', title: 'TOEFL Kelimeleri', cardCount: 350, difficulty: 'İleri', category: 'TOEFL', isFavorite: false, isMine: false, createdAt: DateTime.now().subtract(const Duration(days: 20)), popularityScore: 5000),
     Deck(id: '4', title: 'İş İngilizcesi', cardCount: 200, difficulty: 'Orta', category: 'YDS', isFavorite: false, isMine: false, createdAt: DateTime.now().subtract(const Duration(days: 2)), popularityScore: 300),
     Deck(id: '5', title: 'YDS Phrasal Verbs', cardCount: 150, difficulty: 'Orta', category: 'YDS', isFavorite: true, isMine: true, createdAt: DateTime.now().subtract(const Duration(days: 1)), popularityScore: 1200),
-    Deck(id: '5', title: 'TOEFL Advanced Vocab', cardCount: 600, difficulty: 'İleri', category: 'TOEFL', isFavorite: false, isMine: false, createdAt: DateTime.now().subtract(const Duration(days: 30)), popularityScore: 8500),
-    Deck(id: '6', title: 'B1-B2 Günlük İfadeler', cardCount: 200, difficulty: 'Orta', category: 'Günlük Dil', isFavorite: true, isMine: false, createdAt: DateTime.now().subtract(const Duration(days: 10)), popularityScore: 2400),
-    Deck(id: '7', title: 'İleri Seviye Günlük Dil', cardCount: 300, difficulty: 'İleri', category: 'Günlük Dil', isFavorite: false, isMine: false, createdAt: DateTime.now().subtract(const Duration(days: 20)), popularityScore: 1100),
-    Deck(id: '8', title: 'TOEFL Başlangıç Listesi', cardCount: 100, difficulty: 'Başlangıç', category: 'TOEFL', isFavorite: false, isMine: false, createdAt: DateTime.now().subtract(const Duration(days: 3)), popularityScore: 900),
-    Deck(id: '9', title: 'YDS Gramer Odaklı', cardCount: 250, difficulty: 'Orta', category: 'YDS', isFavorite: true, isMine: false, createdAt: DateTime.now().subtract(const Duration(days: 8)), popularityScore: 4100),
+    Deck(id: '6', title: 'TOEFL Advanced Vocab', cardCount: 600, difficulty: 'İleri', category: 'TOEFL', isFavorite: false, isMine: false, createdAt: DateTime.now().subtract(const Duration(days: 30)), popularityScore: 8500),
+    Deck(id: '7', title: 'B1-B2 Günlük İfadeler', cardCount: 200, difficulty: 'Orta', category: 'Günlük Dil', isFavorite: true, isMine: false, createdAt: DateTime.now().subtract(const Duration(days: 10)), popularityScore: 2400),
+    Deck(id: '8', title: 'İleri Seviye Günlük Dil', cardCount: 300, difficulty: 'İleri', category: 'Günlük Dil', isFavorite: false, isMine: false, createdAt: DateTime.now().subtract(const Duration(days: 20)), popularityScore: 1100),
+    Deck(id: '9', title: 'TOEFL Başlangıç Listesi', cardCount: 100, difficulty: 'Başlangıç', category: 'TOEFL', isFavorite: false, isMine: false, createdAt: DateTime.now().subtract(const Duration(days: 3)), popularityScore: 900),
+    Deck(id: '10', title: 'YDS Gramer Odaklı', cardCount: 250, difficulty: 'Orta', category: 'YDS', isFavorite: true, isMine: false, createdAt: DateTime.now().subtract(const Duration(days: 8)), popularityScore: 4100),
   ];
 
   String searchQuery = '';
@@ -83,7 +84,6 @@ class _LearnScreenState extends State<LearnScreen> {
     return filtered;
   }
 
-  // Modern Açılır Menü (Dropdown) Oluşturucu
   Widget _buildModernDropdown({
     required String title,
     required String value,
@@ -376,83 +376,93 @@ class _LearnScreenState extends State<LearnScreen> {
   }
 
   Widget _buildDeckCard(Deck deck) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 15,
-            offset: const Offset(0, 5),
+    return GestureDetector(
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => DeckDetailScreen(deck: deck),
           ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
-                  deck.title,
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Color(0xFF1E293B)),
+        );
+      },
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 16),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.03),
+              blurRadius: 15,
+              offset: const Offset(0, 5),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    deck.title,
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Color(0xFF1E293B)),
+                  ),
                 ),
-              ),
-              GestureDetector(
-                onTap: () {},
-                child: Icon(
-                  deck.isFavorite ? Icons.favorite : Icons.favorite_border,
-                  color: deck.isFavorite ? Colors.redAccent : Colors.grey.shade400,
-                  size: 24,
+                GestureDetector(
+                  onTap: () {},
+                  child: Icon(
+                    deck.isFavorite ? Icons.favorite : Icons.favorite_border,
+                    color: deck.isFavorite ? Colors.redAccent : Colors.grey.shade400,
+                    size: 24,
+                  ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              _buildInfoChip(Icons.style, "${deck.cardCount} Kart", Colors.blue.shade50, Colors.blue.shade700),
-              const SizedBox(width: 8),
-              _buildInfoChip(Icons.bar_chart, deck.difficulty, Colors.orange.shade50, Colors.orange.shade700),
-            ],
-          ),
-          const SizedBox(height: 20),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                deck.category,
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.blueGrey.shade300),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                decoration: BoxDecoration(
-                  color: AppTheme.primaryColor, 
-                  borderRadius: BorderRadius.circular(25),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppTheme.primaryColor.withValues(alpha: 0.3),
-                      blurRadius: 8,
-                      offset: const Offset(0, 3),
-                    )
-                  ]
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                _buildInfoChip(Icons.style, "${deck.cardCount} Kart", Colors.blue.shade50, Colors.blue.shade700),
+                const SizedBox(width: 8),
+                _buildInfoChip(Icons.bar_chart, deck.difficulty, Colors.orange.shade50, Colors.orange.shade700),
+              ],
+            ),
+            const SizedBox(height: 20),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  deck.category,
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.blueGrey.shade300),
                 ),
-                child: const Row(
-                  children: [
-                    Text("İncele", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
-                    SizedBox(width: 6),
-                    Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 18),
-                  ],
-                ),
-              )
-            ],
-          )
-        ],
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: AppTheme.primaryColor, 
+                    borderRadius: BorderRadius.circular(25),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppTheme.primaryColor.withValues(alpha: 0.3),
+                        blurRadius: 8,
+                        offset: const Offset(0, 3),
+                      )
+                    ]
+                  ),
+                  child: const Row(
+                    children: [
+                      Text("İncele", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
+                      SizedBox(width: 6),
+                      Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 18),
+                    ],
+                  ),
+                )
+              ],
+            )
+          ],
+        ),
       ),
     );
   }
@@ -477,4 +487,4 @@ class _LearnScreenState extends State<LearnScreen> {
       ),
     );
   }
-} 
+}
