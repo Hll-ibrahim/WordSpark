@@ -40,9 +40,12 @@ class _DeckDetailScreenState extends State<DeckDetailScreen> {
       }
     }
   }
-
-  @override
+@override
   Widget build(BuildContext context) {
+    // Açıklamanın gerçekten var olup olmadığını kontrol ediyoruz
+    bool hasDescription = widget.deck.description.trim().isNotEmpty && 
+                          widget.deck.description != 'Bu destenin açıklaması bulunmuyor.';
+
     return Scaffold(
       backgroundColor: const Color(0xFFF4F6F8),
       appBar: AppBar(
@@ -77,15 +80,18 @@ class _DeckDetailScreenState extends State<DeckDetailScreen> {
             ),
             const SizedBox(height: 20), 
 
-            // Açıklama Metni
-            Text(
-              "Bu deste, günlük hayatta sık kullanılan kelimeleri öğrenmenize yardımcı olur. Kartları çalışabilir ve ardından quiz ile kendinizi test edebilirsiniz.",
-              style: TextStyle(fontSize: 15, height: 1.5, color: Colors.blueGrey.shade700),
-            ),
-            const SizedBox(height: 20), 
+            // --- AÇIKLAMA VARSA GÖSTER, YOKSA HİÇ YER KAPLAMA ---
+            if (hasDescription) ...[
+              Text(
+                widget.deck.description,
+                style: TextStyle(fontSize: 15, height: 1.5, color: Colors.blueGrey.shade700),
+              ),
+              const SizedBox(height: 20), 
+            ],
 
             // İstatistik Kartları
             GridView.count(
+              padding: EdgeInsets.zero, 
               crossAxisCount: 2,
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
@@ -99,7 +105,7 @@ class _DeckDetailScreenState extends State<DeckDetailScreen> {
                 _buildStatCard(Icons.menu_book, "Kategori", widget.deck.category),
               ],
             ),
-            const SizedBox(height: 12), 
+            const SizedBox(height: 24),
 
             // Aksiyon Butonları
             SizedBox(
@@ -119,7 +125,7 @@ class _DeckDetailScreenState extends State<DeckDetailScreen> {
               children: [
                 Expanded(
                   child: _buildActionButton(
-                    "Öğrenmeye Başla",
+                    "Öğren",
                     fontSize: 13,
                     height: 50,
                     onPressed: () {
@@ -138,9 +144,6 @@ class _DeckDetailScreenState extends State<DeckDetailScreen> {
                     "Favori", 
                     fontSize: 13,
                     height: 50,
-                    icon: widget.deck.isFavorite ? Icons.favorite : Icons.favorite_border,
-                    baseIconColor: widget.deck.isFavorite ? Colors.redAccent : Colors.black87,
-                    onPressed: () {},
                   ),
                 ),
                 if (widget.deck.isMine) ...[
@@ -209,6 +212,7 @@ class _DeckDetailScreenState extends State<DeckDetailScreen> {
                         child: Text("Bu destede henüz kart yok.", style: TextStyle(color: Colors.grey.shade600)),
                       )
                     : GridView.builder(
+                        padding: EdgeInsets.zero, 
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
                         itemCount: _deckCards.length > 4 ? 4 : _deckCards.length,

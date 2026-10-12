@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import '../services/card_service.dart';
 import 'profile_screen.dart'; 
+import 'deck_detail_screen.dart';
+import 'learn_screen.dart'; 
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -27,6 +29,38 @@ class _DashboardScreenState extends State<DashboardScreen> {
     setState(() {
       _fetchData();
     });
+  }
+
+  Deck _mapToDeck(Map<String, dynamic> deckMap) {
+    String categoryName = 'Genel';
+    if (deckMap['category'] != null) {
+      if (deckMap['category'] is Map) {
+        categoryName = deckMap['category']['name'] ?? 'Genel';
+      } else {
+        categoryName = deckMap['category'].toString();
+      }
+    }
+
+    String difficulty = deckMap['difficulty_level'] ?? 'beginner';
+    String displayDiff = 'Başlangıç';
+    if (difficulty == 'intermediate' || difficulty == 'orta' || difficulty == 'Orta') {
+      displayDiff = 'Orta';
+    } else if (difficulty == 'advanced' || difficulty == 'ileri' || difficulty == 'İleri') {
+      displayDiff = 'İleri';
+    }
+
+    return Deck(
+      id: (deckMap['id'] ?? 0).toString(),
+      title: deckMap['title'] ?? 'İsimsiz Deste',
+      description: deckMap['description'] ?? 'Bu destenin açıklaması bulunmuyor.',
+      cardCount: deckMap['card_count'] ?? 0,
+      difficulty: displayDiff,
+      category: categoryName,
+      isFavorite: deckMap['is_favorited'] ?? false,
+      isMine: deckMap['is_owner'] ?? false,
+      createdAt: deckMap['created_at'] != null ? DateTime.parse(deckMap['created_at']) : DateTime.now(),
+      popularityScore: 0,
+    );
   }
 
   @override
@@ -69,11 +103,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
           final stats = data['statistics'] ?? {};
           final continueLearning = data['continue_learning'];
           final popularDecks = data['popular_decks'] as List? ?? [];
-          final recentActivities = data['recent_activities'] as List? ?? [];
+          final recentDecks = (data['recent_decks'] as List? ?? popularDecks).take(3).toList();
 
           return SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.only(top: 60.0, left: 20.0, right: 20.0, bottom: 20.0), // SafeArea olmadan düzgün durması için üstten boşluk verdik
+            padding: const EdgeInsets.only(top: 20.0, left: 20.0, right: 20.0, bottom: 80.0), 
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -133,42 +167,46 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     const SizedBox(width: 12),
                     _buildStatCard(stats['learned_cards']?.toString() ?? '0', 'Öğrenilen\nKartlar'),
                     const SizedBox(width: 12),
-                    _buildStatCard('${stats['average_quiz_success'] ?? 0}%', 'Ortalama\nQuiz Başarısı'),
+                    _buildStatCard('${stats['average_quiz_success'] ?? 0}%', 'Ortalama\nBaşarı'),
                   ],
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 32),
                 
                 // --- KALDIĞIN YERDEN DEVAM ET ---
                 if (continueLearning != null) ...[
                   _buildSectionTitle('Kaldığın Yerden Devam Et', null),
                   _buildContinueLearningCard(continueLearning),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 32),
                 ],
-                
-                // --- POPÜLER DESTELER ---
-                _buildSectionTitle('Popüler Desteler', 'Tümünü Gör ➔'),
-                popularDecks.isEmpty
-                    ? _buildEmptyState('Henüz popüler bir deste bulunmuyor.')
+
+                // --- SON ÇALIŞILAN DESTELER  ---
+                _buildSectionTitle('Son Çalışılan Desteler', 'Tümünü Gör ➔'),
+                recentDecks.isEmpty
+                    ? _buildEmptyState('Henüz çalıştığın bir deste bulunmuyor.')
                     : Column(
-                        children: popularDecks.map((deck) => _buildDeckCard(deck)).toList(),
+                        children: recentDecks.map((deckMap) {
+                          Deck deckObj = _mapToDeck(deckMap);
+                          return _buildCompactDeckCard(deckObj);
+                        }).toList(),
                       ),
-                const SizedBox(height: 24),
-                
-                // --- SON AKTİVİTELER ---
-                _buildSectionTitle('Son Aktiviteler', null),
-                recentActivities.isEmpty
-                    ? _buildEmptyState('Henüz bir aktiviteniz yok.')
-                    : Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: AppTheme.cardColorLight,
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Column(
-                          children: recentActivities.map((act) => _buildActivityItem(act)).toList(),
-                        ),
-                      ),
-                const SizedBox(height: 80),
+                const SizedBox(height: 32),
+
+                // --- POPÜLER DESTELER  ---
+                if (popularDecks.isNotEmpty) ...[
+                  _buildSectionTitle('Popüler Desteler', null),
+                  SizedBox(
+                    height: 135, 
+                    child: ListView.builder(
+                      scrollDirection: Axis.horizontal,
+                      clipBehavior: Clip.none,
+                      itemCount: popularDecks.length,
+                      itemBuilder: (context, index) {
+                        Deck deckObj = _mapToDeck(popularDecks[index]);
+                        return _buildPopularDeckCard(deckObj);
+                      },
+                    ),
+                  ),
+                ],
               ],
             ),
           );
@@ -180,17 +218,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _buildStatCard(String value, String label) {
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
         decoration: BoxDecoration(
-          color: AppTheme.cardColorLight,
-          borderRadius: BorderRadius.circular(16),
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.grey.shade200),
         ),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black)),
+            Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1E293B))),
             const SizedBox(height: 4),
-            Text(label, style: const TextStyle(fontSize: 10, color: Colors.black54)),
+            Text(label, textAlign: TextAlign.center, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Colors.blueGrey.shade400)),
           ],
         ),
       ),
@@ -199,13 +238,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget _buildSectionTitle(String title, String? actionText) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12.0),
+      padding: const EdgeInsets.only(bottom: 16.0),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black)),
+          Text(title, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.blueGrey.shade900)),
           if (actionText != null)
-            Text(actionText, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.black54)),
+            Text(actionText, style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppTheme.primaryColor)),
         ],
       ),
     );
@@ -214,9 +253,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _buildEmptyState(String message) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(color: AppTheme.cardColorLight, borderRadius: BorderRadius.circular(16)),
-      child: Text(message, textAlign: TextAlign.center, style: const TextStyle(color: Colors.grey, fontSize: 14)),
+      padding: const EdgeInsets.all(30),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.grey.shade200)),
+      child: Text(message, textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade500, fontSize: 14)),
     );
   }
 
@@ -226,11 +265,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
     
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: AppTheme.cardColorLight, borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(
+        color: AppTheme.cardColorLight, 
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+          Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF1E293B))),
           const SizedBox(height: 12),
           LinearProgressIndicator(
             value: progress / 100,
@@ -239,15 +282,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
             minHeight: 6,
             borderRadius: BorderRadius.circular(10),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('%${progress.toInt()} Tamamlandı', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+              Text('%${progress.toInt()} Tamamlandı', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.blueGrey.shade700)),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(color: Colors.grey.shade100, borderRadius: BorderRadius.circular(20)),
-                child: const Text('Devam Et ➔', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                decoration: BoxDecoration(color: AppTheme.primaryColor, borderRadius: BorderRadius.circular(20)),
+                child: const Text('Devam Et ➔', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white)),
               ),
             ],
           )
@@ -256,53 +299,105 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _buildDeckCard(Map<String, dynamic> deck) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: AppTheme.cardColorLight, borderRadius: BorderRadius.circular(16)),
-      child: Row(
-        children: [
-          const Icon(Icons.menu_book_rounded, size: 32, color: Colors.black87),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(deck['title'] ?? 'Deste Adı', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                Text('${deck['card_count'] ?? 0} Kart • ${deck['difficulty_level'] ?? "Başlangıç"}', style: const TextStyle(color: Colors.black54, fontSize: 12)),
-              ],
+  Widget _buildCompactDeckCard(Deck deck) {
+    return GestureDetector(
+      onTap: () {
+        Navigator.push(context, MaterialPageRoute(builder: (context) => DeckDetailScreen(deck: deck))).then((_) => _onRefresh());
+      },
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.grey.shade200),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(color: AppTheme.primaryColor.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
+              child: const Icon(Icons.style, color: AppTheme.primaryColor),
             ),
-          ),
-          ElevatedButton(
-            onPressed: () {},
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.primaryColor.withOpacity(0.1),
-              elevation: 0,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    deck.title, 
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF1E293B)),
+                    maxLines: 1, 
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    "${deck.cardCount} Kart • ${deck.difficulty}", 
+                    style: TextStyle(fontSize: 12, color: Colors.blueGrey.shade400),
+                  ),
+                ],
+              ),
             ),
-            child: Text('Başla', style: TextStyle(color: AppTheme.primaryColor, fontWeight: FontWeight.bold)),
-          ),
-        ],
+            Icon(Icons.chevron_right, color: Colors.grey.shade400),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildActivityItem(Map<String, dynamic> activity) {
-    final String rawDate = activity['activity_at'] ?? '';
-    final String displayDate = rawDate.length > 10 ? rawDate.substring(0, 10) : rawDate;
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12.0),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Text(activity['message'] ?? '', style: const TextStyle(fontSize: 13, color: Colors.black87)),
-          ),
-          const SizedBox(width: 12),
-          Text(displayDate, style: const TextStyle(fontSize: 11, color: Colors.black54)),
-        ],
+  Widget _buildPopularDeckCard(Deck deck) {
+    return GestureDetector(
+      onTap: () {
+        Navigator.push(context, MaterialPageRoute(builder: (context) => DeckDetailScreen(deck: deck))).then((_) => _onRefresh());
+      },
+      child: Container(
+        width: 160,
+        margin: const EdgeInsets.only(right: 16, bottom: 8), 
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Colors.grey.shade100),
+          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 10, offset: const Offset(0, 4))],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: AppTheme.primaryColor.withOpacity(0.1),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.trending_up_rounded, color: AppTheme.primaryColor, size: 20),
+                ),
+                const Spacer(),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(color: Colors.grey.shade100, borderRadius: BorderRadius.circular(8)),
+                  child: Text("${deck.cardCount} Kart", style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.blueGrey.shade600)),
+                )
+              ],
+            ),
+            const Spacer(),
+            Text(
+              deck.title,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF1E293B)),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              deck.category,
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.blueGrey.shade400),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
       ),
     );
   }

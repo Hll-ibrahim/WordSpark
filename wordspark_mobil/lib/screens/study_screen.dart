@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'dart:math';
 import 'package:flutter_tts/flutter_tts.dart';
 import '../core/theme.dart';
+import '../services/card_service.dart';
 import 'learn_screen.dart'; 
 import 'deck_finished_screen.dart'; 
 
@@ -16,7 +17,8 @@ class StudyScreen extends StatefulWidget {
 }
 
 class _StudyScreenState extends State<StudyScreen> {
-  late List<Map<String, dynamic>> _cards;
+  List<Map<String, dynamic>> _cards = [];
+  bool _isLoading = true;
   int _currentIndex = 0;
 
   final List<Map<String, dynamic>> _knownCards = [];
@@ -37,27 +39,42 @@ class _StudyScreenState extends State<StudyScreen> {
 
     if (widget.initialCards != null && widget.initialCards!.isNotEmpty) {
       _cards = List.from(widget.initialCards!);
+      _isLoading = false;
     } else {
-      final sampleWords = [
-        {"front": "Apple", "back": "Elma", "exFront": "I eat a red apple every morning.", "exBack": "Her sabah kırmızı bir elma yerim.", "isFavorite": false},
-        {"front": "School", "back": "Okul", "exFront": "She goes to school by bus.", "exBack": "O, okula otobüsle gider.", "isFavorite": true},
-        {"front": "Book", "back": "Kitap", "exFront": "This book is very interesting.", "exBack": "Bu kitap çok ilginç.", "isFavorite": false},
-        {"front": "Pencil", "back": "Kalem", "exFront": "Can I borrow your pencil?", "exBack": "Kalemini ödünç alabilir miyim?", "isFavorite": true},
-        {"front": "Table", "back": "Masa", "exFront": "The keys are on the table.", "exBack": "Anahtarlar masanın üzerinde.", "isFavorite": false},
-      ];
-      
-      int testLimit = widget.deck.cardCount > 5 ? 5 : widget.deck.cardCount;
+      _fetchCardsFromApi();
+    }
+  }
 
-      _cards = List.generate(testLimit, (index) {
-        final word = sampleWords[index % sampleWords.length];
-        return {
-          "front": word["front"],
-          "back": word["back"],
-          "exFront": word["exFront"],
-          "exBack": word["exBack"],
-          "isFavorite": word["isFavorite"],
-        };
-      });
+  Future<void> _fetchCardsFromApi() async {
+    try {
+      final fetchedCards = await CardService().getCards(deckId: int.parse(widget.deck.id));
+      if (mounted) {
+        setState(() {
+          if (fetchedCards != null && fetchedCards.isNotEmpty) {
+            _cards = fetchedCards.map((card) {
+              return {
+                "id": card["id"],
+                "front": card["front"] ?? "",
+                "back": card["back"] ?? "",
+                "exFront": card["example_sentence"] ?? "",
+                "exBack": "", 
+                "isFavorite": card["is_favorited"] ?? false,
+              };
+            }).toList();
+          } else {
+            _cards = [];
+          }
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _cards = [];
+          _isLoading = false;
+        });
+      }
+      print("Çalışma ekranı kart çekme hatası: $e");
     }
   }
 
@@ -68,6 +85,7 @@ class _StudyScreenState extends State<StudyScreen> {
   }
 
   Future<void> _speak(String text, String languageCode) async {
+    if (text.trim().isEmpty) return;
     await flutterTts.setLanguage(languageCode);
     await flutterTts.speak(text);
   }
@@ -155,6 +173,47 @@ class _StudyScreenState extends State<StudyScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_isLoading) {
+      return Scaffold(
+        backgroundColor: const Color(0xFFF4F6F8),
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          leading: IconButton(
+            icon: const Icon(Icons.close, color: Colors.black87),
+            onPressed: () => Navigator.pop(context),
+          ),
+        ),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (_cards.isEmpty) {
+      return Scaffold(
+        backgroundColor: const Color(0xFFF4F6F8),
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          leading: IconButton(
+            icon: const Icon(Icons.close, color: Colors.black87),
+            onPressed: () => Navigator.pop(context),
+          ),
+          title: const Text("Öğren", style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold)),
+          centerTitle: true,
+        ),
+        body: const Center(
+          child: Padding(
+            padding: EdgeInsets.all(24.0),
+            child: Text(
+              "Bu destede çalışılacak kelime bulunmuyor. Lütfen önce kart ekleyin.",
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 16, color: Colors.blueGrey),
+            ),
+          ),
+        ),
+      );
+    }
+
     final isFinished = _currentIndex >= _cards.length;
     final progress = isFinished ? 1.0 : (_currentIndex / _cards.length);
     final currentCard = isFinished ? null : _cards[_currentIndex];
@@ -238,9 +297,9 @@ class _StudyScreenState extends State<StudyScreen> {
                                     
                                     Color overlayColor = Colors.transparent;
                                     if (_panX > 0) {
-                                      overlayColor = Colors.green.withValues(alpha: (_panX / 200).clamp(0.0, 0.4));
+                                      overlayColor = Colors.green.withOpacity((_panX / 200).clamp(0.0, 0.4));
                                     } else if (_panX < 0) {
-                                      overlayColor = Colors.red.withValues(alpha: (_panX.abs() / 200).clamp(0.0, 0.4));
+                                      overlayColor = Colors.red.withOpacity((_panX.abs() / 200).clamp(0.0, 0.4));
                                     }
 
                                     return Transform(
@@ -322,7 +381,7 @@ class _StudyScreenState extends State<StudyScreen> {
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
+            color: Colors.black.withOpacity(0.05),
             blurRadius: 20,
             offset: const Offset(0, 10),
           ),
@@ -348,11 +407,12 @@ class _StudyScreenState extends State<StudyScreen> {
                     textAlign: TextAlign.center,
                   ),
                   const Spacer(flex: 3),
-                  Text(
-                    "\"$example\"",
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 16, fontStyle: FontStyle.italic, color: Colors.blueGrey.shade500, height: 1.4),
-                  ),
+                  if (example.isNotEmpty)
+                    Text(
+                      "\"$example\"",
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 16, fontStyle: FontStyle.italic, color: Colors.blueGrey.shade500, height: 1.4),
+                    ),
                   const Spacer(flex: 2),
                 ],
               ),

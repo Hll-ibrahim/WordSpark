@@ -38,17 +38,17 @@ class _MainLayoutState extends State<MainLayout> {
       elevation: 0,
       title: const Text(
         'WordSpark',
-        style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold, fontSize: 22),
+        style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold, fontSize: 24),
       ),
       centerTitle: true,
     );
   }
 
-  @override
+ @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.backgroundColorLight,
-      appBar: _currentIndex == 2 ? null : _buildAppBar(),
+      appBar: _buildAppBar(), 
       body: IndexedStack(
         index: _currentIndex,
         children: _pages,
@@ -64,7 +64,6 @@ class _MainLayoutState extends State<MainLayout> {
       bottomNavigationBar: _buildBottomNavigationBar(),
     );
   }
-
   Widget _buildBottomNavigationBar() {
     return BottomAppBar(
       color: AppTheme.primaryColor.withValues(alpha: 0.15),

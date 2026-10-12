@@ -14,8 +14,6 @@ class DeckFinishedScreen extends StatelessWidget {
     required this.knownCards,
     required this.unknownCards,
   });
-
-  // Alt kısımdan yukarı doğru kayarak açılan Tümünü Gör menüsü (BottomSheet)
   void _showCardsBottomSheet(BuildContext context, String title, List<Map<String, dynamic>> cards) {
     showModalBottomSheet(
       context: context,
@@ -48,7 +46,6 @@ class DeckFinishedScreen extends StatelessWidget {
                       contentPadding: const EdgeInsets.symmetric(vertical: 8),
                       title: Text(card["front"], style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Color(0xFF1E293B))),
                       subtitle: Text(card["back"], style: TextStyle(color: Colors.blueGrey.shade500, fontSize: 15)),
-                      trailing: Icon(Icons.arrow_forward_ios, size: 14, color: Colors.grey.shade400),
                     );
                   },
                 ),
@@ -160,20 +157,18 @@ class DeckFinishedScreen extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Column(
                 children: [
-                  // SADECE Bilmediğin kartlar varsa bu buton çıkar
                   if (unknownCount > 0)
                     SizedBox(
                       width: double.infinity,
                       height: 56,
                       child: ElevatedButton(
                         onPressed: () {
-                          // BİLMEDİKLERİMİ TEKRAR ÖĞREN YÖNLENDİRMESİ
                           Navigator.pushReplacement(
                             context,
                             MaterialPageRoute(
                               builder: (context) => StudyScreen(
                                 deck: deck,
-                                initialCards: unknownCards, // Sadece bilmediklerimizi yolluyoruz!
+                                initialCards: unknownCards,
                               ),
                             ),
                           );
@@ -252,7 +247,6 @@ class DeckFinishedScreen extends StatelessWidget {
                   Text("(${cards.length})", style: TextStyle(fontSize: 14, color: Colors.blueGrey.shade400, fontWeight: FontWeight.w600)),
                 ],
               ),
-              // TÜMÜNÜ GÖR BUTONU BURADA ÇALIŞIYOR
               TextButton(
                 onPressed: () => _showCardsBottomSheet(context, title, cards),
                 child: Text("Tümünü Gör", style: TextStyle(fontSize: 12, color: AppTheme.primaryColor, fontWeight: FontWeight.bold)),

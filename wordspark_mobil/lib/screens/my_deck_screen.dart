@@ -1,10 +1,9 @@
-// lib/screens/my_decks_screen.dart
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import '../services/card_service.dart';
 import 'create_deck_screen.dart';
 import 'deck_detail_screen.dart';
-import 'learn_screen.dart';
+import 'learn_screen.dart'; 
 
 class MyDecksScreen extends StatefulWidget {
   const MyDecksScreen({super.key});
@@ -16,20 +15,23 @@ class MyDecksScreen extends StatefulWidget {
 class _MyDecksScreenState extends State<MyDecksScreen> {
   List<dynamic> _myDecks = []; 
   bool _isLoading = true;
+  String searchQuery = ''; 
 
   @override
   void initState() {
     super.initState();
     _fetchMyDecks(); 
   }
-Future<void> _fetchMyDecks() async {
+
+  // API'den sadece kullanıcının kendi destelerini çeker
+  Future<void> _fetchMyDecks() async {
     if (!mounted) return;
     setState(() => _isLoading = true);
     try {
       final List<dynamic>? decks = await CardService().getDecks();
       if (mounted) {
         setState(() {
-          // API'den gelen listeden SADECE is_owner == true olanları (senin destelerini) alıyoruz
+          // Gelen listeden sadece is_owner == true olanları alıyoruz
           _myDecks = (decks ?? []).where((d) => d['is_owner'] == true).toList();
           _isLoading = false;
         });
@@ -41,51 +43,147 @@ Future<void> _fetchMyDecks() async {
     }
   }
 
+  // Arama çubuğuna yazılan metne göre desteleri filtreler
+  List<dynamic> get filteredDecks {
+    if (searchQuery.isEmpty) return _myDecks;
+    return _myDecks.where((deck) {
+      final title = (deck['title'] ?? '').toString().toLowerCase();
+      return title.contains(searchQuery.toLowerCase());
+    }).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final displayDecks = filteredDecks;
+
     return Scaffold(
-      backgroundColor: AppTheme.backgroundColorLight,
-      appBar: AppBar(
-        title: const Text(
-          'Benim Destelerim',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 22),
-        ),
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        actions: _myDecks.isNotEmpty
-            ? [
-                TextButton.icon(
-                  onPressed: () async {
-                    final result = await Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (context) => const CreateDeckScreen()),
-                    );
-                    if (result == true) {
-                      _fetchMyDecks();
-                    }
-                  },
-                  icon: const Icon(Icons.add, color: AppTheme.primaryColor, size: 20),
-                  label: const Text(
-                    'Deste Ekle',
-                    style: TextStyle(color: AppTheme.primaryColor, fontWeight: FontWeight.bold, fontSize: 15),
-                  ),
+      backgroundColor: const Color(0xFFF4F6F8),
+      
+      body: SafeArea(
+        child: _isLoading
+            ? const Center(child: CircularProgressIndicator(color: AppTheme.primaryColor))
+            : SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 10),
+                    
+                    // Sayfa Başlığı ve Aksiyon Butonu Aynı Satırda
+                    // 2. Başlık, Alt Açıklama ve Deste Ekle Butonu
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.start, 
+                      children: [
+                        // Başlık ve Açıklamayı alt alta dizen Column
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              "Benim Destelerim",
+                              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.blueGrey.shade900),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              "Oluşturduğunuz destelere göz atın.",
+                              style: TextStyle(color: Colors.blueGrey.shade400, fontSize: 15),
+                            ),
+                          ],
+                        ),
+                        // Deste Ekle Butonu sağda kalır
+                        TextButton.icon(
+                          onPressed: () async {
+                            final result = await Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (context) => const CreateDeckScreen()),
+                            );
+                            if (result == true) {
+                              _fetchMyDecks();
+                            }
+                          },
+                          icon: const Icon(Icons.add, color: AppTheme.primaryColor, size: 20),
+                          label: const Text(
+                            'Deste Ekle',
+                            style: TextStyle(color: AppTheme.primaryColor, fontWeight: FontWeight.bold, fontSize: 15),
+                          ),
+                          style: TextButton.styleFrom(
+                            padding: EdgeInsets.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+                    
+                    // Ferah Arama Çubuğu
+                    Container(
+                      height: 50,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.03),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: TextField(
+                        onChanged: (value) {
+                          setState(() {
+                            searchQuery = value;
+                          });
+                        },
+                        decoration: InputDecoration(
+                          hintText: "Destelerimde Ara...",
+                          hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
+                          prefixIcon: Icon(Icons.search, color: Colors.grey.shade400, size: 22),
+                          border: InputBorder.none,
+                          contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    
+                    // Deste Listesi veya Boş Ekran Durumu
+                    _myDecks.isEmpty
+                        ? _buildEmptyState()
+                        : displayDecks.isEmpty
+                            ? Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(40.0),
+                                  child: Column(
+                                    children: [
+                                      Icon(Icons.search_off, size: 48, color: Colors.grey.shade300),
+                                      const SizedBox(height: 16),
+                                      Text("Aradığınız deste bulunamadı.", style: TextStyle(color: Colors.grey.shade500, fontSize: 16)),
+                                    ],
+                                  ),
+                                ),
+                              )
+                            : ListView.builder(
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                itemCount: displayDecks.length,
+                                itemBuilder: (context, index) {
+                                  return _buildDeckCard(displayDecks[index]);
+                                },
+                              ),
+                        
+                    const SizedBox(height: 80), 
+                  ],
                 ),
-                const SizedBox(width: 8),
-              ]
-            : [],
+              ),
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: AppTheme.primaryColor))
-          : _myDecks.isEmpty
-              ? _buildEmptyState()
-              : _buildDecksList(),
     );
   }
 
+  // Henüz deste oluşturulmamışsa gösterilecek görsel ve metinler
   Widget _buildEmptyState() {
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 32.0, vertical: 24.0),
+        padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 24.0),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -147,30 +245,15 @@ Future<void> _fetchMyDecks() async {
     );
   }
 
-  // --- LİSTELEME ---
-  Widget _buildDecksList() {
-    return RefreshIndicator(
-      onRefresh: _fetchMyDecks,
-      color: AppTheme.primaryColor,
-      child: ListView.builder(
-        padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 8.0),
-        itemCount: _myDecks.length,
-        itemBuilder: (context, index) {
-          final deck = _myDecks[index];
-          return _buildDeckCard(deck);
-        },
-      ),
-    );
-  }
-
-  // --- BİREBİR LEARN SCREEN KART TASARIMI ---
- Widget _buildDeckCard(dynamic deck) {
+  // Modern, kompakt ve ferah deste kartı tasarımı (LearnScreen ile birebir uyumlu)
+  Widget _buildDeckCard(dynamic deck) {
     final int deckId = deck['id'] ?? 0;
     final String title = deck['title'] ?? 'Bilinmeyen Deste';
     final int cardCount = deck['card_count'] ?? 0;
     final String difficulty = deck['difficulty_level'] ?? 'beginner';
     final bool isFavorited = deck['is_favorited'] ?? false;
     
+    // Kategori ismini ayrıştırıyoruz
     String categoryName = 'Genel';
     if (deck['category'] != null) {
       if (deck['category'] is Map) {
@@ -180,6 +263,7 @@ Future<void> _fetchMyDecks() async {
       }
     }
 
+    // İngilizce zorluk derecesini Türkçeye çeviriyoruz
     String displayDiff = 'Başlangıç';
     if (difficulty == 'intermediate' || difficulty == 'orta' || difficulty == 'Orta') {
       displayDiff = 'Orta';
@@ -187,9 +271,9 @@ Future<void> _fetchMyDecks() async {
       displayDiff = 'İleri';
     }
 
-    // YOLU BAĞLIYORUZ: Tıklandığında LearnScreen'deki gibi Deck modeli oluşturup DeckDetailScreen'e yolluyoruz
     return GestureDetector(
       onTap: () {
+        // Tıklandığında Deck nesnesini oluşturup detay sayfasına aktarıyoruz
         Navigator.push(
           context,
           MaterialPageRoute(
@@ -197,17 +281,20 @@ Future<void> _fetchMyDecks() async {
               deck: Deck(
                 id: deckId.toString(),
                 title: title,
+                description: deck['description'] ?? 'Bu destenin açıklaması bulunmuyor.',
                 cardCount: cardCount,
                 difficulty: displayDiff,
                 category: categoryName,
                 isFavorite: isFavorited,
-                isMine: deck['is_owner'] ?? true,
+                isMine: deck['is_owner'] ?? true, // Benim destelerim olduğu için varsayılan true
                 createdAt: DateTime.now(),
                 popularityScore: 0,
               ),
             ),
           ),
-        );
+        ).then((_) {
+          _fetchMyDecks(); 
+        });
       },
       child: Container(
         margin: const EdgeInsets.only(bottom: 16),
@@ -217,7 +304,7 @@ Future<void> _fetchMyDecks() async {
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.03),
+              color: Colors.black.withOpacity(0.03),
               blurRadius: 15,
               offset: const Offset(0, 5),
             ),
@@ -226,6 +313,7 @@ Future<void> _fetchMyDecks() async {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Üst Satır: Başlık ve Favori İkonu
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -234,13 +322,15 @@ Future<void> _fetchMyDecks() async {
                   child: Text(
                     title,
                     style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Color(0xFF1E293B)),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 GestureDetector(
                   onTap: () async {
                     final result = await CardService().favoriteDeck(deckId);
                     if (result != null) {
-                      _fetchMyDecks();
+                      _fetchMyDecks(); 
                     }
                   },
                   child: Icon(
@@ -251,52 +341,58 @@ Future<void> _fetchMyDecks() async {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                _buildInfoChip(Icons.style, "$cardCount Kart", Colors.blue.shade50, Colors.blue.shade700),
-                const SizedBox(width: 8),
-                _buildInfoChip(Icons.bar_chart, displayDiff, Colors.orange.shade50, Colors.orange.shade700),
-              ],
+            const SizedBox(height: 4),
+            
+            // Kategori İsmi (Başlığın hemen altında, hafif silik tonda)
+            Text(
+              categoryName,
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.blueGrey.shade400),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 18),
+            
+            // Alt Satır: Bilgi Çipleri ve İncele Butonu aynı satırda 
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(
-                  categoryName,
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.blueGrey.shade300),
+                Row(
+                  children: [
+                    _buildInfoChip(Icons.style, "$cardCount Kart", Colors.blue.shade50, Colors.blue.shade700),
+                    const SizedBox(width: 8),
+                    _buildInfoChip(Icons.bar_chart, displayDiff, Colors.orange.shade50, Colors.orange.shade700),
+                  ],
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                   decoration: BoxDecoration(
-                    color: AppTheme.primaryColor, 
+                    color: AppTheme.primaryColor,
                     borderRadius: BorderRadius.circular(25),
                     boxShadow: [
                       BoxShadow(
-                        color: AppTheme.primaryColor.withValues(alpha: 0.3),
+                        color: AppTheme.primaryColor.withOpacity(0.3),
                         blurRadius: 8,
                         offset: const Offset(0, 3),
                       )
                     ]
                   ),
                   child: const Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text("İncele", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
+                      Text("İncele", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
                       SizedBox(width: 6),
-                      Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 18),
+                      Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 16),
                     ],
                   ),
                 )
               ],
-            )
+            ),
           ],
         ),
       ),
     );
   }
 
-  // --- BİREBİR LEARN SCREEN CHIP TASARIMI ---
+  // Kart üzerindeki küçük bilgi etiketleri (Örn: "4 Kart", "Orta")
   Widget _buildInfoChip(IconData icon, String label, Color bgColor, Color textColor) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),

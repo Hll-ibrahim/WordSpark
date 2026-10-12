@@ -6,6 +6,7 @@ import 'deck_detail_screen.dart';
 class Deck {
   final String id;
   final String title;
+  final String description;
   final int cardCount;
   final String difficulty;
   final String category;
@@ -17,6 +18,7 @@ class Deck {
   Deck({
     required this.id,
     required this.title,
+    required this.description,
     required this.cardCount,
     required this.difficulty,
     required this.category,
@@ -38,6 +40,9 @@ class _LearnScreenState extends State<LearnScreen> {
   List<Deck> _apiDecks = [];
   bool _isLoading = true;
 
+  // Dinamik kategorileri tutacağımız liste. Varsayılan olarak her zaman 'Tümü' olacak.
+  List<String> _availableCategories = ['Tümü'];
+
   String searchQuery = '';
   String? selectedOwnership; 
   String? selectedDifficulty; 
@@ -47,7 +52,26 @@ class _LearnScreenState extends State<LearnScreen> {
   @override
   void initState() {
     super.initState();
-    _fetchDecks();
+    _fetchCategories(); 
+    _fetchDecks();    
+  }
+
+  // API'den Sistemdeki Tüm Kategorileri Çeken Fonksiyon
+  Future<void> _fetchCategories() async {
+    try {
+      final List<dynamic>? fetchedCategories = await CardService().getCategories();
+      if (mounted && fetchedCategories != null) {
+        setState(() {
+          List<String> apiCategoryNames = fetchedCategories.map((cat) {
+            return cat['name'].toString();
+          }).toList();
+
+          _availableCategories = ['Tümü', ...apiCategoryNames];
+        });
+      }
+    } catch (e) {
+      print("Kategoriler çekilirken hata: $e");
+    }
   }
 
   // API'den Tüm Desteleri Çeken Fonksiyon
@@ -58,7 +82,6 @@ class _LearnScreenState extends State<LearnScreen> {
         if (decksData != null) {
           setState(() {
             _apiDecks = decksData.map((deck) {
-              // Kategoriyi ayrıştır (Map veya String olabilir)
               String categoryName = 'Genel';
               if (deck['category'] != null) {
                 if (deck['category'] is Map) {
@@ -80,13 +103,14 @@ class _LearnScreenState extends State<LearnScreen> {
               return Deck(
                 id: (deck['id'] ?? 0).toString(),
                 title: deck['title'] ?? 'İsimsiz Deste',
+                description: deck['description'] ?? 'Bu destenin açıklaması bulunmuyor.',
                 cardCount: deck['card_count'] ?? 0,
                 difficulty: displayDiff,
                 category: categoryName,
                 isFavorite: deck['is_favorited'] ?? false,
                 isMine: deck['is_owner'] ?? false,
                 createdAt: deck['created_at'] != null ? DateTime.parse(deck['created_at']) : DateTime.now(),
-                popularityScore: 0, // Gelecekte eklenebilir
+                popularityScore: 0, 
               );
             }).toList();
             _isLoading = false;
@@ -138,6 +162,9 @@ class _LearnScreenState extends State<LearnScreen> {
     required List<String> items,
     required void Function(String?) onChanged,
   }) {
+    // Dropdown'ın çökmesini önlemek için güvenlik kontrolü: Değer listede yoksa ilk elemanı seç
+    String safeValue = items.contains(value) ? value : items.first;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -160,7 +187,7 @@ class _LearnScreenState extends State<LearnScreen> {
           child: DropdownButtonHideUnderline(
             child: DropdownButton<String>(
               isExpanded: true,
-              value: value,
+              value: safeValue,
               icon: Icon(Icons.keyboard_arrow_down, color: Colors.blueGrey.shade400),
               items: items.map((String val) {
                 return DropdownMenuItem<String>(
@@ -243,8 +270,7 @@ class _LearnScreenState extends State<LearnScreen> {
                     _buildModernDropdown(
                       title: "Kategori",
                       value: selectedCategory ?? 'Tümü',
-                      // Not: Kategorileri dinamik yapmak istersen daha sonra API'den de çekebiliriz. Şimdilik tasarımındaki gibi.
-                      items: ['Tümü', 'TOEFL', 'YDS', 'Günlük Dil', 'Genel'],
+                      items: _availableCategories,
                       onChanged: (val) => setModalState(() => selectedCategory = val == 'Tümü' ? null : val),
                     ),
 
@@ -298,13 +324,13 @@ class _LearnScreenState extends State<LearnScreen> {
       },
     );
   }
-
-  @override
+@override
   Widget build(BuildContext context) {
     List<Deck> displayDecks = filteredAndSortedDecks;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF4F6F8),
+      
       body: SafeArea(
         child: _isLoading 
             ? const Center(child: CircularProgressIndicator()) 
@@ -313,52 +339,9 @@ class _LearnScreenState extends State<LearnScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        const Text(
-                          "WordSpark",
-                          style: TextStyle(
-                            color: Color(0xFF1E293B),
-                            fontSize: 24,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.5,
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Container(
-                            height: 44,
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(12),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.03),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
-                            ),
-                            child: TextField(
-                              onChanged: (value) {
-                                setState(() {
-                                  searchQuery = value;
-                                });
-                              },
-                              decoration: InputDecoration(
-                                hintText: "Deste Ara...",
-                                hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
-                                prefixIcon: Icon(Icons.search, color: Colors.grey.shade400, size: 22),
-                                border: InputBorder.none,
-                                contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 32),
+                    const SizedBox(height: 10),
+                    
+                    // Sayfa başlığı ve alt açıklaması
                     Text(
                       "Öğren",
                       style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.blueGrey.shade900),
@@ -368,7 +351,40 @@ class _LearnScreenState extends State<LearnScreen> {
                       "Çalışmak istediğiniz desteyi seçin.",
                       style: TextStyle(color: Colors.blueGrey.shade400, fontSize: 15),
                     ),
+                    const SizedBox(height: 24),
+                    
+                    // Arama Çubuğu: Kullanıcının desteleri isme göre filtrelemesini sağlar
+                    Container(
+                      height: 50,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.03),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: TextField(
+                        onChanged: (value) {
+                          setState(() {
+                            searchQuery = value;
+                          });
+                        },
+                        decoration: InputDecoration(
+                          hintText: "Deste Ara...",
+                          hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
+                          prefixIcon: Icon(Icons.search, color: Colors.grey.shade400, size: 22),
+                          border: InputBorder.none,
+                          contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                        ),
+                      ),
+                    ),
                     const SizedBox(height: 28),
+                    
+                    // Liste Başlığı ve Filtreleme Modal Tetikleyicisi
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -396,6 +412,8 @@ class _LearnScreenState extends State<LearnScreen> {
                       ],
                     ),
                     const SizedBox(height: 12),
+                    
+                    // Liste Durumu: Arama veya filtreleme sonucu boşsa uyarı, doluysa deste listesi gösterimi
                     displayDecks.isEmpty
                         ? Center(
                             child: Padding(
@@ -425,28 +443,25 @@ class _LearnScreenState extends State<LearnScreen> {
       ),
     );
   }
-
-  Widget _buildDeckCard(Deck deck) {
+Widget _buildDeckCard(Deck deck) {
     return GestureDetector(
       onTap: () {
         Navigator.push(
           context,
-          MaterialPageRoute(
-            builder: (context) => DeckDetailScreen(deck: deck),
-          ),
+          MaterialPageRoute(builder: (context) => DeckDetailScreen(deck: deck)),
         ).then((_) {
-          _fetchDecks(); 
-        });
+          _fetchDecks();
+        }); 
       },
       child: Container(
         margin: const EdgeInsets.only(bottom: 16),
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(20), 
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.03),
+              color: Colors.black.withOpacity(0.03),
               blurRadius: 15,
               offset: const Offset(0, 5),
             ),
@@ -455,6 +470,7 @@ class _LearnScreenState extends State<LearnScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Üst Satır: Başlık ve Favori İkonu
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -463,57 +479,62 @@ class _LearnScreenState extends State<LearnScreen> {
                   child: Text(
                     deck.title,
                     style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Color(0xFF1E293B)),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                GestureDetector(
-                  onTap: () {},
-                  child: Icon(
-                    deck.isFavorite ? Icons.favorite : Icons.favorite_border,
-                    color: deck.isFavorite ? Colors.redAccent : Colors.grey.shade400,
-                    size: 24,
-                  ),
+                Icon(
+                  deck.isFavorite ? Icons.favorite : Icons.favorite_border,
+                  color: deck.isFavorite ? Colors.redAccent : Colors.grey.shade400,
+                  size: 24,
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                _buildInfoChip(Icons.style, "${deck.cardCount} Kart", Colors.blue.shade50, Colors.blue.shade700),
-                const SizedBox(width: 8),
-                _buildInfoChip(Icons.bar_chart, deck.difficulty, Colors.orange.shade50, Colors.orange.shade700),
-              ],
+            const SizedBox(height: 4),
+            
+            // Kategori İsmi 
+            Text(
+              deck.category,
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.blueGrey.shade400),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
+            
+            // Alt Satır: Rozetler Solda, Buton Sağda 
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(
-                  deck.category,
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.blueGrey.shade300),
+                Row(
+                  children: [
+                    _buildInfoChip(Icons.style, "${deck.cardCount} Kart", Colors.blue.shade50, Colors.blue.shade700),
+                    const SizedBox(width: 8),
+                    _buildInfoChip(Icons.bar_chart, deck.difficulty, Colors.orange.shade50, Colors.orange.shade700),
+                  ],
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                   decoration: BoxDecoration(
-                    color: AppTheme.primaryColor, 
+                    color: AppTheme.primaryColor,
                     borderRadius: BorderRadius.circular(25),
                     boxShadow: [
                       BoxShadow(
-                        color: AppTheme.primaryColor.withValues(alpha: 0.3),
+                        color: AppTheme.primaryColor.withOpacity(0.3),
                         blurRadius: 8,
                         offset: const Offset(0, 3),
                       )
                     ]
                   ),
                   child: const Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text("İncele", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
+                      Text("İncele", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
                       SizedBox(width: 6),
-                      Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 18),
+                      Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 16),
                     ],
                   ),
                 )
               ],
-            )
+            ),
           ],
         ),
       ),
