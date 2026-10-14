@@ -232,8 +232,6 @@ class AuthService {
   }
 
   // AYARLARI GÜNCELLE
-  // auth_service.dart içindeki ilgili metot
-
   Future<bool> updateSettings({
     String? theme,
     bool? studyReminders,
@@ -245,12 +243,10 @@ class AuthService {
     bool? pronunciations,
   }) async {
     try {
-      // Token'ı flutter_secure_storage'dan alıyoruz 
       final token = await _storage.read(key: 'access_token');
       
       if (token == null) return false;
 
-      // Sadece gönderilen (null olmayan) değerleri JSON'a ekliyoruz
       final Map<String, dynamic> bodyData = {};
       
       if (theme != null) bodyData['theme'] = theme;
@@ -282,8 +278,8 @@ class AuthService {
       return false;
     }
   }
-  // Web'deki profili güncellemek için eklendi
 
+  // PROFİLİ GÜNCELLE
   Future<bool> updateProfile({
     required String username,
     required String firstName,
@@ -296,20 +292,15 @@ class AuthService {
 
       var uri = Uri.parse(ApiConstants.getProfile); 
       
-      // Resim göndereceğimiz için MultipartRequest kullanıyoruz. 
       var request = http.MultipartRequest('PUT', uri);
       
-      // Yetkilendirme başlığı
       request.headers['Authorization'] = 'Bearer $token';
 
-      // Metin (Text) alanları
       request.fields['username'] = username;
       request.fields['first_name'] = firstName;
       request.fields['last_name'] = lastName;
 
-      // EĞER KULLANICI YENİ BİR RESİM SEÇTİYSE
       if (imageFile != null) {
-        // DİKKAT: Buradaki 'profile_image' ismi Django modelindeki isimle BİREBİR aynı olmak zorundadır!
         request.files.add(
           await http.MultipartFile.fromPath(
             'profile_image', 
@@ -318,15 +309,13 @@ class AuthService {
         );
       }
 
-      // İsteği gönder
       var response = await request.send();
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         return true;
       } else {
-        // Eğer hata alırsan terminalde neyin yanlış olduğunu görmek için:
         final errorBody = await response.stream.bytesToString();
-        debugPrint('Profil güncelleme hatası: HTTP ${response.statusCode} - $errorBody');
+        debugPrint('Profil güncelleme hatası: HTTP ${response.statusCode} $errorBody');
         return false;
       }
     } catch (e) {
@@ -334,6 +323,7 @@ class AuthService {
       return false;
     }
   }
+
   // ŞİFRE DEĞİŞTİRME FONKSİYONU
   Future<void> changePassword(String oldPassword, String newPassword) async {
     final token = await getToken(); 

@@ -14,6 +14,7 @@ class DeckCardsScreen extends StatefulWidget {
 
 class _DeckCardsScreenState extends State<DeckCardsScreen> {
   final ActivityService _activityService = ActivityService();
+  final CardService _cardService = CardService();
   List<dynamic> _cards = [];
   bool _isLoading = true;
 
@@ -27,7 +28,6 @@ class _DeckCardsScreenState extends State<DeckCardsScreen> {
     try {
       final int? deckIdInt = int.tryParse(widget.deck.id);
       if (deckIdInt == null) {
-        // Eğer sanal deste id'si ise (örneğin favoriler ekranından geldiyse)
         setState(() {
           _cards = [];
           _isLoading = false;
@@ -36,11 +36,10 @@ class _DeckCardsScreenState extends State<DeckCardsScreen> {
       }
 
       final results = await Future.wait([
-        CardService().getCards(deckId: deckIdInt),
+        _cardService.getCards(deckId: deckIdInt),
         _activityService.getFavoriteCards(),
       ]);
 
-      // DRF pagination (results) veya düz liste ihtimaline karşı güvenli okuma
       dynamic rawCards = results[0];
       List<dynamic> fetchedCards = [];
       if (rawCards is List) {
@@ -95,6 +94,190 @@ class _DeckCardsScreenState extends State<DeckCardsScreen> {
     }
   }
 
+  // Kartı Düzenleme Modalı
+  void _showEditCardModal(dynamic card) {
+    final frontVal = card['front'] ?? card['front_text'] ?? card['word'] ?? '';
+    final backVal = card['back'] ?? card['back_text'] ?? card['translation'] ?? '';
+    final exampleVal = card['example'] ?? card['example_sentence'] ?? '';
+    final hintVal = card['hint'] ?? card['tag'] ?? '';
+
+    final frontController = TextEditingController(text: frontVal);
+    final backController = TextEditingController(text: backVal);
+    final exampleController = TextEditingController(text: exampleVal);
+    final hintController = TextEditingController(text: hintVal);
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        return Container(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+            top: 24,
+            left: 24,
+            right: 24,
+          ),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      "Kartı Düzenle",
+                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                const Text("ÖN YÜZ", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey)),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: frontController,
+                  decoration: InputDecoration(
+                    filled: true,
+                    fillColor: const Color(0xFFF8FAFC),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                const Text("ARKA YÜZ", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey)),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: backController,
+                  decoration: InputDecoration(
+                    filled: true,
+                    fillColor: const Color(0xFFF8FAFC),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                const Text("ÖRNEK CÜMLE (OPSİYONEL)", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey)),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: exampleController,
+                  decoration: InputDecoration(
+                    filled: true,
+                    fillColor: const Color(0xFFF8FAFC),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                const Text("ETİKET", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey)),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: hintController,
+                  decoration: InputDecoration(
+                    filled: true,
+                    fillColor: const Color(0xFFF8FAFC),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF1E293B),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    ),
+                    onPressed: () async {
+                      final int cardId = int.parse(card['id'].toString());
+                      final Map<String, dynamic> updateData = {
+                        "front": frontController.text,
+                        "back": backController.text,
+                        "example": exampleController.text,
+                        "hint": hintController.text,
+                      };
+
+                      try {
+                        await _cardService.updateCard(cardId, updateData);
+
+                        if (mounted) {
+                          Navigator.pop(context);
+                          await _fetchCards();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text("Kart başarıyla güncellendi!")),
+                          );
+                        }
+                      } catch (e) {
+                        print("KART GÜNCELLEME HATASI: $e");
+                        if (mounted) {
+                          if (e.toString().contains('401') || e.toString().contains('expired') || e.toString().contains('token')) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text("Oturum süreniz dolmuş. Lütfen tekrar giriş yapın.")),
+                            );
+                          } else {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text("Güncelleme başarısız: $e")),
+                            );
+                          }
+                        }
+                      }
+                    },
+                    child: const Text("Değişiklikleri Kaydet", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  // Kartı Silme Onayı
+  void _confirmDeleteCard(dynamic card) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text("Kartı Sil", style: TextStyle(fontWeight: FontWeight.bold)),
+        content: const Text("Bu kartı silmek istediğinize emin misiniz?"),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text("İptal", style: TextStyle(color: Colors.grey)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.redAccent,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            onPressed: () async {
+              Navigator.pop(context);
+              final int cardId = int.parse(card['id'].toString());
+              try {
+                await _cardService.deleteCard(cardId);
+                if (mounted) {
+                  _fetchCards();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text("Kart başarıyla silindi.")),
+                  );
+                }
+              } catch (e) {
+                print("Kart silinirken hata: $e");
+              }
+            },
+            child: const Text("Sil", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -127,6 +310,7 @@ class _DeckCardsScreenState extends State<DeckCardsScreen> {
                   itemBuilder: (context, index) {
                     final card = _cards[index];
                     return _buildListItem(
+                      card: card,
                       label: "Kart ${index + 1}",
                       frontWord: card["front"] ?? '',
                       backWord: card["back"] ?? '',
@@ -139,6 +323,7 @@ class _DeckCardsScreenState extends State<DeckCardsScreen> {
   }
 
   Widget _buildListItem({
+    required dynamic card,
     required String label,
     required String frontWord,
     required String backWord,
@@ -167,17 +352,56 @@ class _DeckCardsScreenState extends State<DeckCardsScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(label, style: TextStyle(fontSize: 12, color: Colors.blueGrey.shade400, fontWeight: FontWeight.w600)),
-              GestureDetector(
-                onTap: onFavoriteTap,
-                behavior: HitTestBehavior.opaque,
-                child: Padding(
-                  padding: const EdgeInsets.all(4.0),
-                  child: Icon(
-                    isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                    size: 22,
-                    color: isFavorite ? Colors.redAccent : Colors.grey.shade400,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  GestureDetector(
+                    onTap: onFavoriteTap,
+                    behavior: HitTestBehavior.opaque,
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 4.0),
+                      child: Icon(
+                        isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                        size: 22,
+                        color: isFavorite ? Colors.redAccent : Colors.grey.shade400,
+                      ),
+                    ),
                   ),
-                ),
+                  PopupMenuButton<String>(
+                    icon: Icon(Icons.more_vert_rounded, color: Colors.grey.shade500, size: 22),
+                    color: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    onSelected: (value) {
+                      if (value == 'edit') {
+                        _showEditCardModal(card);
+                      } else if (value == 'delete') {
+                        _confirmDeleteCard(card);
+                      }
+                    },
+                    itemBuilder: (context) => [
+                      const PopupMenuItem(
+                        value: 'edit',
+                        child: Row(
+                          children: [
+                            Icon(Icons.edit_outlined, size: 18, color: Color(0xFF1E293B)),
+                            SizedBox(width: 8),
+                            Text("Kartı Düzenle", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Color(0xFF1E293B))),
+                          ],
+                        ),
+                      ),
+                      const PopupMenuItem(
+                        value: 'delete',
+                        child: Row(
+                          children: [
+                            Icon(Icons.delete_outline_rounded, size: 18, color: Colors.redAccent),
+                            SizedBox(width: 8),
+                            Text("Kartı Sil", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Colors.redAccent)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ],
           ),

@@ -39,8 +39,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (mounted) setState(() => _isLoading = false);
     }
   }
-
-  Future<void> _updateSetting(String key, dynamic value) async {
+Future<void> _updateSetting(String key, dynamic value) async {
     setState(() {
       _settingsData[key] = value;
     });
@@ -49,18 +48,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
 
     try {
-      await AuthService().updateSettings(
+      final success = await AuthService().updateSettings(
         theme: _settingsData['theme'],
         studyReminders: _settingsData['study_reminders'],
         quizNotifications: _settingsData['quiz_notifications'],
         autoCardTransition: _settingsData['auto_card_transition'],
         transitionDuration: _settingsData['transition_duration'],
-        shuffleCards: _settingsData['shuffle_cards'],
+        shuffleCards: _settingsData['shuffle_cards'], 
         soundEffects: _settingsData['sound_effects'],
         pronunciations: _settingsData['pronunciations'],
       );
 
+      print("AYAR GÜNCELLEME SONUCU: $success");
     } catch (e) {
+      print("AYAR GÜNCELLEME HATASI: $e");
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ayar kaydedilemedi.')));
     }
   }
@@ -165,7 +166,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  // --- UI YARDIMCI METOTLARI ---
 
   Widget _buildSectionTitle(String title) {
     return Padding(
@@ -201,7 +201,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  // Jenerik Dropdown Row. Parametre olarak 'options' (value -> label) haritası alır.
   Widget _buildDropdownRow<T>({
     required String title,
     required T currentValue,

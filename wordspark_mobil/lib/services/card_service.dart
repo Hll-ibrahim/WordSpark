@@ -248,7 +248,6 @@ class CardService {
     try {
       String url = ApiConstants.cards;
       
-      // Parametre eklerken 'deck' kullanıyoruz
       if (deckId != null) {
         url += '?deck=$deckId';
       }
@@ -322,14 +321,14 @@ class CardService {
     Map<String, dynamic> data,
   ) async {
     try {
-      final response = await http.put(
+      final response = await http.patch(
         Uri.parse("${ApiConstants.cards}$cardId/"),
         headers: await _headers(),
         body: jsonEncode(data),
       );
 
-      if (response.statusCode == 200) {
-        return jsonDecode(response.body);
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        return jsonDecode(utf8.decode(response.bodyBytes));
       }
 
       print("Kart güncellenemedi: ${response.statusCode}");

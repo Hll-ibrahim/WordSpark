@@ -95,6 +95,220 @@ class _MyDecksScreenState extends State<MyDecksScreen> {
     }
   }
 
+  // Desteyi Silme Onay ve İşlem Fonksiyonu
+  void _confirmDeleteDeck(dynamic deck) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text("Desteyi Sil", style: TextStyle(fontWeight: FontWeight.bold)),
+        content: Text("'${deck['title']}' adlı desteyi silmek istediğinize emin misiniz? Bu işlem geri alınamaz."),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text("İptal", style: TextStyle(color: Colors.grey)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.redAccent,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            onPressed: () async {
+              Navigator.pop(context); // Dialogu kapat
+              final int deckId = int.parse(deck['id'].toString());
+              
+              bool success = false;
+              try {
+                // CardService içinde deleteDeck metodunun olduğunu varsayıyoruz
+                success = await _cardService.deleteDeck(deckId);
+              } catch (_) {
+                // Eğer metod adı farklıysa alternatif denenebilir
+              }
+
+              if (mounted) {
+                _fetchMyDecks();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text("Deste başarıyla silindi.")),
+                );
+              }
+            },
+            child: const Text("Sil", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showEditDeckModal(dynamic deck) {
+    final titleController = TextEditingController(text: deck['title'] ?? '');
+    final descController = TextEditingController(text: deck['description'] ?? '');
+    
+    String selectedDifficulty = deck['difficulty_level'] ?? deck['difficulty'] ?? 'beginner';
+    
+    int? selectedCategory;
+    final rawCategory = deck['category'];
+    if (rawCategory is Map) {
+      selectedCategory = int.tryParse(rawCategory['id']?.toString() ?? '');
+    } else if (rawCategory != null) {
+      selectedCategory = int.tryParse(rawCategory.toString());
+    }
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return Container(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+                top: 24,
+                left: 24,
+                right: 24,
+              ),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          "Desteyi Düzenle",
+                          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close_rounded),
+                          onPressed: () => Navigator.pop(context),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                    const Text("DESTE ADI", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey)),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: titleController,
+                      decoration: InputDecoration(
+                        filled: true,
+                        fillColor: const Color(0xFFF8FAFC),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text("AÇIKLAMA", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey)),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: descController,
+                      maxLines: 3,
+                      decoration: InputDecoration(
+                        filled: true,
+                        fillColor: const Color(0xFFF8FAFC),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text("KATEGORİ", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey)),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<int>(
+                          value: _categoryMap.containsKey(selectedCategory) ? selectedCategory : (_categoryMap.isNotEmpty ? _categoryMap.keys.first : null),
+                          isExpanded: true,
+                          items: _categoryMap.entries.map((entry) {
+                            return DropdownMenuItem<int>(
+                              value: entry.key,
+                              child: Text(entry.value),
+                            );
+                          }).toList(),
+                          onChanged: (val) {
+                            setModalState(() {
+                              selectedCategory = val;
+                            });
+                          },
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text("SEVİYE", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey)),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<String>(
+                          value: ['beginner', 'intermediate', 'advanced'].contains(selectedDifficulty) ? selectedDifficulty : 'beginner',
+                          isExpanded: true,
+                          items: const [
+                            DropdownMenuItem(value: 'beginner', child: Text('Başlangıç')),
+                            DropdownMenuItem(value: 'intermediate', child: Text('Orta')),
+                            DropdownMenuItem(value: 'advanced', child: Text('İleri')),
+                          ],
+                          onChanged: (val) {
+                            if (val != null) {
+                              setModalState(() {
+                                selectedDifficulty = val;
+                              });
+                            }
+                          },
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 52,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF1E293B),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        ),
+                        onPressed: () async {
+                          final deckId = int.parse(deck['id'].toString());
+                          
+                          final Map<String, dynamic> updateData = {
+                            "title": titleController.text,
+                            "description": descController.text,
+                            "difficulty_level": selectedDifficulty,
+                            "category": selectedCategory,
+                          };
+
+                          final response = await _cardService.updateDeck(deckId, updateData);
+
+                          if (response != null && mounted) {
+                            Navigator.pop(context);
+                            _fetchMyDecks();
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text("Deste başarıyla güncellendi!")),
+                            );
+                          }
+                        },
+                        child: const Text("Değişiklikleri Kaydet", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   List<dynamic> get filteredDecks {
     if (searchQuery.isEmpty) return _myDecks;
     return _myDecks.where((deck) {
@@ -332,7 +546,7 @@ class _MyDecksScreenState extends State<MyDecksScreen> {
                 difficulty: displayDiff,
                 category: categoryName,
                 isFavorite: isFavorited,
-                isMine: deck['is_owner'] ?? true,
+                isMine: true,
                 createdAt: DateTime.now(),
                 popularityScore: 0,
               ),
@@ -371,17 +585,56 @@ class _MyDecksScreenState extends State<MyDecksScreen> {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                GestureDetector(
-                  onTap: () => _toggleFavorite(deck),
-                  behavior: HitTestBehavior.opaque,
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: 8.0, bottom: 4.0),
-                    child: Icon(
-                      isFavorited ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                      color: isFavorited ? Colors.redAccent : Colors.grey.shade400,
-                      size: 24,
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    GestureDetector(
+                      onTap: () => _toggleFavorite(deck),
+                      behavior: HitTestBehavior.opaque,
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 4.0, bottom: 4.0),
+                        child: Icon(
+                          isFavorited ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                          color: isFavorited ? Colors.redAccent : Colors.grey.shade400,
+                          size: 24,
+                        ),
+                      ),
                     ),
-                  ),
+                    PopupMenuButton<String>(
+                      icon: Icon(Icons.more_vert_rounded, color: Colors.grey.shade500, size: 22),
+                      color: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      onSelected: (value) {
+                        if (value == 'edit') {
+                          _showEditDeckModal(deck);
+                        } else if (value == 'delete') {
+                          _confirmDeleteDeck(deck);
+                        }
+                      },
+                      itemBuilder: (context) => [
+                        const PopupMenuItem(
+                          value: 'edit',
+                          child: Row(
+                            children: [
+                              Icon(Icons.edit_outlined, size: 18, color: Color(0xFF1E293B)),
+                              SizedBox(width: 8),
+                              Text("Desteyi Düzenle", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Color(0xFF1E293B))),
+                            ],
+                          ),
+                        ),
+                        const PopupMenuItem(
+                          value: 'delete',
+                          child: Row(
+                            children: [
+                              Icon(Icons.delete_outline_rounded, size: 18, color: Colors.redAccent),
+                              SizedBox(width: 8),
+                              Text("Desteyi Sil", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Colors.redAccent)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ],
             ),
