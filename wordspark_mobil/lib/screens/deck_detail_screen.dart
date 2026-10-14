@@ -5,6 +5,7 @@ import 'learn_screen.dart';
 import 'deck_cards_screen.dart';
 import 'create_card_screen.dart';
 import 'study_screen.dart';
+import 'quiz_screen.dart'; 
 
 class DeckDetailScreen extends StatefulWidget {
   final Deck deck;
@@ -40,9 +41,9 @@ class _DeckDetailScreenState extends State<DeckDetailScreen> {
       }
     }
   }
-@override
+
+  @override
   Widget build(BuildContext context) {
-    // Açıklamanın gerçekten var olup olmadığını kontrol ediyoruz
     bool hasDescription = widget.deck.description.trim().isNotEmpty && 
                           widget.deck.description != 'Bu destenin açıklaması bulunmuyor.';
 
@@ -116,7 +117,15 @@ class _DeckDetailScreenState extends State<DeckDetailScreen> {
                 height: 56,
                 fontSize: 15,
                 icon: Icons.quiz_rounded,
-                onPressed: () {},
+                onPressed: () {
+                  // QUİZ SAYFASINA YÖNLENDİRME EKLENDİ
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => QuizScreen(deck: widget.deck),
+                    ),
+                  );
+                },
               ),
             ),
             const SizedBox(height: 10),
@@ -288,7 +297,7 @@ class _DeckDetailScreenState extends State<DeckDetailScreen> {
         borderRadius: BorderRadius.circular(12),
         border: isPrimary ? null : Border.all(color: Colors.grey.shade300),
         boxShadow: isPrimary
-            ? [BoxShadow(color: AppTheme.primaryColor.withOpacity(0.3), blurRadius: 8, offset: const Offset(0, 3))]
+            ? [BoxShadow(color: AppTheme.primaryColor.withValues(alpha: 0.3), blurRadius: 8, offset: const Offset(0, 3))]
             : [],
       ),
       child: Material(
@@ -332,7 +341,7 @@ class _DeckDetailScreenState extends State<DeckDetailScreen> {
         border: Border.all(color: Colors.grey.shade200),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.02),
+            color: Colors.black.withValues(alpha: 0.02),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
