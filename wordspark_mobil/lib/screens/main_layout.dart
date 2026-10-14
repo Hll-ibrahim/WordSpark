@@ -3,8 +3,8 @@ import '../core/theme.dart';
 import 'dashboard_screen.dart';
 import 'learn_screen.dart';
 import 'my_deck_screen.dart';
+import 'favorites_screen.dart';
 
-class FavoritesPlaceholder extends StatelessWidget { const FavoritesPlaceholder({super.key}); @override Widget build(BuildContext context) => const Center(child: Text('Favoriler Gelecek')); }
 class PremiumPlaceholder extends StatelessWidget { const PremiumPlaceholder({super.key}); @override Widget build(BuildContext context) => const Center(child: Text('Premium Gelecek')); }
 class StatsPlaceholder extends StatelessWidget { const StatsPlaceholder({super.key}); @override Widget build(BuildContext context) => const Center(child: Text('İstatistikler Gelecek')); }
 
@@ -14,13 +14,13 @@ class MainLayout extends StatefulWidget {
   @override
   State<MainLayout> createState() => _MainLayoutState();
 }
-
+final GlobalKey<FavoritesScreenState> _favoritesKey = GlobalKey<FavoritesScreenState>();
 class _MainLayoutState extends State<MainLayout> {
   int _currentIndex = 0;
 
   final List<Widget> _pages = [
     const DashboardScreen(),
-    const FavoritesPlaceholder(),
+    FavoritesScreen(key: _favoritesKey),
     const LearnScreen(), 
     const MyDecksScreen(),
     const PremiumPlaceholder(),
@@ -30,6 +30,9 @@ class _MainLayoutState extends State<MainLayout> {
     setState(() {
       _currentIndex = index;
     });
+    if (index == 1) {
+  _favoritesKey.currentState?.loadFavorites();
+}
   }
 
   PreferredSizeWidget _buildAppBar() {
