@@ -268,10 +268,10 @@ def dashboard_view(request):
             .filter(is_active=True)
             .annotate(card_count=Count('cards'))
             .filter(card_count__gt=0)
-            .order_by('-card_count')[:3]
+            .order_by('-card_count')[:5]
     )
 
-    recent_activities_qs = LearningActivity.objects.filter(user=user).select_related('deck').order_by('-activity_at')[:4]
+    recent_activities_qs = LearningActivity.objects.filter(user=user).select_related('deck').order_by('-activity_at')[:5]
     recent_activities = []
     
     for activity in recent_activities_qs:

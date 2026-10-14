@@ -37,7 +37,26 @@ class _QuizScreenState extends State<QuizScreen> {
 
   Future<void> _fetchCardsAndBuildQuiz() async {
     try {
-      final fetchedCards = await CardService().getCards(deckId: int.parse(widget.deck.id));
+      // 1. EĞER DIŞARIDAN KART GÖNDERİLDİYSE (Favoriler veya Yanlışları Tekrar Çöz) API'YE GİTME
+      if (widget.initialCards != null && widget.initialCards!.isNotEmpty) {
+        _allDeckCards = List<Map<String, dynamic>>.from(widget.initialCards!);
+        _buildQuestions(_allDeckCards);
+        return;
+      }
+
+      // 2. NORMAL DESTE İSE (API'den Çekilecekse)
+      final int? parsedId = int.tryParse(widget.deck.id);
+      if (parsedId == null) {
+        if (mounted) {
+          setState(() {
+            _questions = [];
+            _isLoading = false;
+          });
+        }
+        return;
+      }
+
+      final fetchedCards = await CardService().getCards(deckId: parsedId);
       if (!mounted) return;
 
       if (fetchedCards != null && fetchedCards.isNotEmpty) {
@@ -51,13 +70,7 @@ class _QuizScreenState extends State<QuizScreen> {
           };
         }).toList();
 
-        // Eğer "Yanlışları Tekrar Çöz"den gelindiyse sadece o kartları sor, yoksa destedeki kartları sor
-        List<Map<String, dynamic>> targetCards =
-            (widget.initialCards != null && widget.initialCards!.isNotEmpty)
-                ? List<Map<String, dynamic>>.from(widget.initialCards!)
-                : List<Map<String, dynamic>>.from(_allDeckCards);
-
-        _buildQuestions(targetCards);
+        _buildQuestions(_allDeckCards);
       } else {
         setState(() {
           _questions = [];

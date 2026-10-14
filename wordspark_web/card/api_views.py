@@ -409,7 +409,7 @@ class DashboardAPIView(APIView):
         popular_decks_queryset = Deck.objects.filter(visibility='public').annotate(
             card_count=Count('cards', distinct=True),
             favorite_count=Count('favorited_by', distinct=True)
-        ).order_by('-favorite_count', '-created_at')[:3]
+        ).order_by('-favorite_count', '-created_at')[:5]
 
         popular_decks = [
             {
@@ -427,7 +427,7 @@ class DashboardAPIView(APIView):
             'cards_learned': 'Kartlar öğrenildi',
         }
 
-        recent_activities_queryset = LearningActivity.objects.filter(user=user).select_related('deck').order_by('-activity_at')[:3]
+        recent_activities_queryset = LearningActivity.objects.filter(user=user).select_related('deck').order_by('-activity_at')[:5]
         recent_activities = []
 
         for activity in recent_activities_queryset:

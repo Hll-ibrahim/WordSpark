@@ -7,7 +7,7 @@ import 'learn_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
-                                          
+                      
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
@@ -102,7 +102,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
           final stats = data['statistics'] ?? {};
           final continueLearning = data['continue_learning'];
-          final popularDecks = data['popular_decks'] as List? ?? [];
+          
+          final popularDecks = (data['popular_decks'] as List? ?? []).take(5).toList();
           final recentDecks = (data['recent_decks'] as List? ?? popularDecks).take(3).toList();
 
           return SingleChildScrollView(
@@ -191,7 +192,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ),
                 const SizedBox(height: 32),
 
-                // --- POPÜLER DESTELER  ---
+                // --- POPÜLER DESTELER (5 Adet) ---
                 if (popularDecks.isNotEmpty) ...[
                   _buildSectionTitle('Popüler Desteler', null),
                   SizedBox(

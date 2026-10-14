@@ -3,13 +3,14 @@ import 'dart:math';
 import 'package:flutter_tts/flutter_tts.dart';
 import '../core/theme.dart';
 import '../services/card_service.dart';
-import 'learn_screen.dart'; 
-import 'deck_finished_screen.dart'; 
+import '../services/activity_service.dart';
+import 'learn_screen.dart';
+import 'deck_finished_screen.dart';
 
 class StudyScreen extends StatefulWidget {
   final Deck deck;
-  final List<Map<String, dynamic>>? initialCards; 
-  
+  final List<Map<String, dynamic>>? initialCards;
+
   const StudyScreen({super.key, required this.deck, this.initialCards});
 
   @override
@@ -17,6 +18,7 @@ class StudyScreen extends StatefulWidget {
 }
 
 class _StudyScreenState extends State<StudyScreen> {
+  final ActivityService _activityService = ActivityService();
   List<Map<String, dynamic>> _cards = [];
   bool _isLoading = true;
   int _currentIndex = 0;
@@ -47,18 +49,32 @@ class _StudyScreenState extends State<StudyScreen> {
 
   Future<void> _fetchCardsFromApi() async {
     try {
-      final fetchedCards = await CardService().getCards(deckId: int.parse(widget.deck.id));
+      final results = await Future.wait([
+        CardService().getCards(deckId: int.parse(widget.deck.id)),
+        _activityService.getFavoriteCards(),
+      ]);
+
+      final fetchedCards = results[0] ?? [];
+      final favCards = results[1] ?? [];
+
+      final Set<int> favCardIds = {};
+      for (var item in favCards) {
+        final id = ActivityService.extractCardId(item);
+        if (id != null) favCardIds.add(id);
+      }
+
       if (mounted) {
         setState(() {
-          if (fetchedCards != null && fetchedCards.isNotEmpty) {
+          if (fetchedCards.isNotEmpty) {
             _cards = fetchedCards.map((card) {
+              final int cId = int.parse(card["id"].toString());
               return {
-                "id": card["id"],
+                "id": cId,
                 "front": card["front"] ?? "",
                 "back": card["back"] ?? "",
                 "exFront": card["example_sentence"] ?? "",
-                "exBack": "", 
-                "isFavorite": card["is_favorited"] ?? false,
+                "exBack": "",
+                "isFavorite": (card["is_favorited"] == true) || favCardIds.contains(cId),
               };
             }).toList();
           } else {
@@ -140,7 +156,7 @@ class _StudyScreenState extends State<StudyScreen> {
 
   void _onPanEnd(DragEndDetails details) {
     final threshold = MediaQuery.of(context).size.width * 0.3;
-    
+
     if (_panX > threshold) {
       setState(() {
         _animDuration = 300;
@@ -165,10 +181,22 @@ class _StudyScreenState extends State<StudyScreen> {
     }
   }
 
-  void _toggleFavorite() {
+  Future<void> _toggleFavorite() async {
+    final card = _cards[_currentIndex];
+    final int cardId = int.parse(card["id"].toString());
+    final bool oldStatus = card["isFavorite"] ?? false;
+
     setState(() {
-      _cards[_currentIndex]["isFavorite"] = !_cards[_currentIndex]["isFavorite"];
+      _cards[_currentIndex]["isFavorite"] = !oldStatus;
     });
+
+    final bool newStatus = await _activityService.toggleCardFavorite(cardId, oldStatus);
+
+    if (mounted && newStatus != !oldStatus) {
+      setState(() {
+        _cards[_currentIndex]["isFavorite"] = newStatus;
+      });
+    }
   }
 
   @override
@@ -181,8 +209,16 @@ class _StudyScreenState extends State<StudyScreen> {
           elevation: 0,
           leading: IconButton(
             icon: const Icon(Icons.close, color: Colors.black87),
-            onPressed: () => Navigator.pop(context),
-          ),
+            onPressed: () {
+              flutterTts.stop(); // Ses motorunu güvenle durdur
+              if (Navigator.canPop(context)) {
+                Navigator.pop(context);
+              } else {
+              // Eğer stack kırıldıysa MainLayout'a güvenli dönüş yap
+                Navigator.pushReplacementNamed(context, '/'); 
+              }
+          },
+        ),
         ),
         body: const Center(child: CircularProgressIndicator()),
       );
@@ -270,7 +306,6 @@ class _StudyScreenState extends State<StudyScreen> {
                                 overlayColor: Colors.transparent,
                               ),
                             ),
-
                           AnimatedPositioned(
                             duration: Duration(milliseconds: _animDuration),
                             curve: Curves.easeOut,
@@ -294,7 +329,7 @@ class _StudyScreenState extends State<StudyScreen> {
                                   duration: const Duration(milliseconds: 300),
                                   builder: (context, double value, child) {
                                     bool isFrontVisible = value < (pi / 2);
-                                    
+
                                     Color overlayColor = Colors.transparent;
                                     if (_panX > 0) {
                                       overlayColor = Colors.green.withOpacity((_panX / 200).clamp(0.0, 0.4));
@@ -308,10 +343,10 @@ class _StudyScreenState extends State<StudyScreen> {
                                         ..setEntry(3, 2, 0.001)
                                         ..rotateY(value),
                                       child: _buildCardUI(
-                                        word: isFrontVisible 
+                                        word: isFrontVisible
                                             ? _cards[_currentIndex]["front"]
                                             : _cards[_currentIndex]["back"],
-                                        example: isFrontVisible 
+                                        example: isFrontVisible
                                             ? _cards[_currentIndex]["exFront"]
                                             : _cards[_currentIndex]["exBack"],
                                         isFront: isFrontVisible,
@@ -328,16 +363,15 @@ class _StudyScreenState extends State<StudyScreen> {
                       ),
                     ),
                   ),
-
                   Padding(
                     padding: const EdgeInsets.only(left: 24.0, right: 24.0, bottom: 32.0),
                     child: Row(
                       children: [
                         Expanded(
                           child: _buildBottomButton(
-                            icon: currentCard?["isFavorite"] == true ? Icons.favorite : Icons.favorite_border,
+                            icon: currentCard?["isFavorite"] == true ? Icons.favorite_rounded : Icons.favorite_border_rounded,
                             iconColor: currentCard?["isFavorite"] == true ? Colors.redAccent : Colors.black87,
-                            text: "Favorilere Ekle",
+                            text: currentCard?["isFavorite"] == true ? "Favorilerde" : "Favorilere Ekle",
                             onTap: _toggleFavorite,
                           ),
                         ),
@@ -367,11 +401,11 @@ class _StudyScreenState extends State<StudyScreen> {
   }
 
   Widget _buildCardUI({
-    required String word, 
-    required String example, 
-    required bool isFront, 
-    required Color overlayColor, 
-    bool isFlippedTransform = false
+    required String word,
+    required String example,
+    required bool isFront,
+    required Color overlayColor,
+    bool isFlippedTransform = false,
   }) {
     return Container(
       width: MediaQuery.of(context).size.width - 48,
@@ -437,7 +471,9 @@ class _StudyScreenState extends State<StudyScreen> {
                     _panX > 0 ? "BİLİYORUM" : "BİLMİYORUM",
                     style: TextStyle(
                       color: _panX > 0 ? Colors.green.shade700 : Colors.red.shade700,
-                      fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: 2,
+                      fontSize: 28,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 2,
                     ),
                   ),
                 ),
@@ -448,7 +484,12 @@ class _StudyScreenState extends State<StudyScreen> {
     );
   }
 
-  Widget _buildBottomButton({required IconData icon, Color? iconColor, required String text, required VoidCallback onTap}) {
+  Widget _buildBottomButton({
+    required IconData icon,
+    Color? iconColor,
+    required String text,
+    required VoidCallback onTap,
+  }) {
     return Material(
       color: Colors.white,
       borderRadius: BorderRadius.circular(12),

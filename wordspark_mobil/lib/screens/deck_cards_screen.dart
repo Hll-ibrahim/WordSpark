@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/card_service.dart';
-import 'learn_screen.dart'; 
+import '../services/activity_service.dart';
+import 'learn_screen.dart';
 
 class DeckCardsScreen extends StatefulWidget {
   final Deck deck;
@@ -12,6 +13,7 @@ class DeckCardsScreen extends StatefulWidget {
 }
 
 class _DeckCardsScreenState extends State<DeckCardsScreen> {
+  final ActivityService _activityService = ActivityService();
   List<dynamic> _cards = [];
   bool _isLoading = true;
 
@@ -21,13 +23,49 @@ class _DeckCardsScreenState extends State<DeckCardsScreen> {
     _fetchCards();
   }
 
-  // --- API'DEN KARTLARI ÇEKEN FONKSİYON ---
   Future<void> _fetchCards() async {
     try {
-      final fetchedCards = await CardService().getCards(deckId: int.parse(widget.deck.id));
+      final int? deckIdInt = int.tryParse(widget.deck.id);
+      if (deckIdInt == null) {
+        // Eğer sanal deste id'si ise (örneğin favoriler ekranından geldiyse)
+        setState(() {
+          _cards = [];
+          _isLoading = false;
+        });
+        return;
+      }
+
+      final results = await Future.wait([
+        CardService().getCards(deckId: deckIdInt),
+        _activityService.getFavoriteCards(),
+      ]);
+
+      // DRF pagination (results) veya düz liste ihtimaline karşı güvenli okuma
+      dynamic rawCards = results[0];
+      List<dynamic> fetchedCards = [];
+      if (rawCards is List) {
+        fetchedCards = rawCards;
+      } else if (rawCards is Map && rawCards['results'] is List) {
+        fetchedCards = rawCards['results'];
+      }
+
+      final favCards = results[1] ?? [];
+      final Set<int> favCardIds = {};
+      for (var item in favCards) {
+        final id = ActivityService.extractCardId(item);
+        if (id != null) favCardIds.add(id);
+      }
+
+      for (var card in fetchedCards) {
+        if (card is Map) {
+          final int cId = int.tryParse(card['id'].toString()) ?? 0;
+          card['is_favorited'] = (card['is_favorited'] == true) || favCardIds.contains(cId);
+        }
+      }
+
       if (mounted) {
         setState(() {
-          _cards = fetchedCards ?? [];
+          _cards = fetchedCards;
           _isLoading = false;
         });
       }
@@ -36,6 +74,24 @@ class _DeckCardsScreenState extends State<DeckCardsScreen> {
         setState(() => _isLoading = false);
       }
       print("Kartlar çekilirken hata oluştu: $e");
+    }
+  }
+
+  Future<void> _toggleCardFavorite(int index) async {
+    final card = _cards[index];
+    final int cardId = int.parse(card['id'].toString());
+    final bool oldStatus = card['is_favorited'] ?? false;
+
+    setState(() {
+      _cards[index]['is_favorited'] = !oldStatus;
+    });
+
+    final bool newStatus = await _activityService.toggleCardFavorite(cardId, oldStatus);
+
+    if (mounted && newStatus != !oldStatus) {
+      setState(() {
+        _cards[index]['is_favorited'] = newStatus;
+      });
     }
   }
 
@@ -51,13 +107,13 @@ class _DeckCardsScreenState extends State<DeckCardsScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
-          "${widget.deck.title} (${_cards.length})", // API'den gelen sayıya bağlandı
+          "${widget.deck.title} (${_cards.length})",
           style: const TextStyle(color: Colors.black87, fontWeight: FontWeight.bold, fontSize: 20),
         ),
         centerTitle: true,
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator()) // Yüklenirken dönen çark
+          ? const Center(child: CircularProgressIndicator())
           : _cards.isEmpty
               ? const Center(
                   child: Text(
@@ -75,14 +131,22 @@ class _DeckCardsScreenState extends State<DeckCardsScreen> {
                       frontWord: card["front"] ?? '',
                       backWord: card["back"] ?? '',
                       isFavorite: card["is_favorited"] ?? false,
+                      onFavoriteTap: () => _toggleCardFavorite(index),
                     );
                   },
                 ),
     );
   }
-  Widget _buildListItem({required String label, required String frontWord, required String backWord, bool isFavorite = false}) {
+
+  Widget _buildListItem({
+    required String label,
+    required String frontWord,
+    required String backWord,
+    bool isFavorite = false,
+    required VoidCallback onFavoriteTap,
+  }) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 16), 
+      margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -103,38 +167,38 @@ class _DeckCardsScreenState extends State<DeckCardsScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(label, style: TextStyle(fontSize: 12, color: Colors.blueGrey.shade400, fontWeight: FontWeight.w600)),
-              InkWell(
-                onTap: () {}, 
-                child: Icon(
-                  isFavorite ? Icons.favorite : Icons.favorite_border,
-                  size: 20,
-                  color: isFavorite ? Colors.redAccent : Colors.grey.shade400,
+              GestureDetector(
+                onTap: onFavoriteTap,
+                behavior: HitTestBehavior.opaque,
+                child: Padding(
+                  padding: const EdgeInsets.all(4.0),
+                  child: Icon(
+                    isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                    size: 22,
+                    color: isFavorite ? Colors.redAccent : Colors.grey.shade400,
+                  ),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 12),
-          // Alt Kısım
           Row(
             children: [
-              // İngilizce Kelime
               Expanded(
                 child: Text(
-                  frontWord, 
+                  frontWord,
                   style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
                 ),
               ),
-              // Ortadaki Dikey Çizgi
               Container(
                 width: 1,
                 height: 30,
                 color: Colors.grey.shade200,
                 margin: const EdgeInsets.symmetric(horizontal: 16),
               ),
-              // Türkçe Kelime
               Expanded(
                 child: Text(
-                  backWord, 
+                  backWord,
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.blueGrey.shade600),
                 ),
               ),

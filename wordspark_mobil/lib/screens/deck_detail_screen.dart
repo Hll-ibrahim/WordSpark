@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import '../services/card_service.dart';
+import '../services/activity_service.dart';
 import 'learn_screen.dart'; 
 import 'deck_cards_screen.dart';
 import 'create_card_screen.dart';
@@ -17,21 +18,43 @@ class DeckDetailScreen extends StatefulWidget {
 }
 
 class _DeckDetailScreenState extends State<DeckDetailScreen> {
+  final ActivityService _activityService = ActivityService();
   List<dynamic> _deckCards = [];
   bool _isLoadingCards = true;
+  late bool _isDeckFavorite;
+  bool _isTogglingDeckFav = false;
 
   @override
   void initState() {
     super.initState();
+    _isDeckFavorite = widget.deck.isFavorite;
     _fetchDeckCards();
   }
 
   Future<void> _fetchDeckCards() async {
     try {
-      final cards = await CardService().getCards(deckId: int.parse(widget.deck.id));
+      final results = await Future.wait([
+        CardService().getCards(deckId: int.parse(widget.deck.id)),
+        _activityService.getFavoriteCards(),
+      ]);
+
+      final cards = results[0] ?? [];
+      final favCards = results[1] ?? [];
+
+      // Hangi kartların favoride olduğunu eşleştiriyoruz
+      final favCardIds = favCards.map((item) {
+        return item['card'] is Map ? item['card']['id'] : item['card'];
+      }).toSet();
+
+      for (var card in cards) {
+        if (card is Map) {
+          card['is_favorited'] = (card['is_favorited'] == true) || favCardIds.contains(card['id']);
+        }
+      }
+
       if (mounted) {
         setState(() {
-          _deckCards = cards ?? [];
+          _deckCards = cards;
           _isLoadingCards = false;
         });
       }
@@ -39,6 +62,46 @@ class _DeckDetailScreenState extends State<DeckDetailScreen> {
       if (mounted) {
         setState(() => _isLoadingCards = false);
       }
+    }
+  }
+
+  Future<void> _handleDeckFavoriteToggle() async {
+    if (_isTogglingDeckFav) return;
+    setState(() {
+      _isTogglingDeckFav = true;
+      _isDeckFavorite = !_isDeckFavorite; // Optimistic UI
+    });
+
+    final newStatus = await _activityService.toggleDeckFavorite(
+      int.parse(widget.deck.id),
+      !_isDeckFavorite, // Eski durumu gönderiyoruz
+    );
+
+    if (mounted) {
+      setState(() {
+        _isDeckFavorite = newStatus;
+        _isTogglingDeckFav = false;
+      });
+    }
+  }
+
+  Future<void> _handleCardFavoriteToggle(int index) async {
+    final card = _deckCards[index];
+    final int cardId = card['id'];
+    final bool currentFav = card['is_favorited'] ?? false;
+
+    // Anında arayüzü güncelle (Optimistic UI)
+    setState(() {
+      _deckCards[index]['is_favorited'] = !currentFav;
+    });
+
+    final newStatus = await _activityService.toggleCardFavorite(cardId, currentFav);
+
+    if (mounted && newStatus != !currentFav) {
+      // Hata olduysa geri al
+      setState(() {
+        _deckCards[index]['is_favorited'] = newStatus;
+      });
     }
   }
 
@@ -54,7 +117,7 @@ class _DeckDetailScreenState extends State<DeckDetailScreen> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.black87),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Navigator.pop(context, _isDeckFavorite),
         ),
         title: const Text(
           "WordSpark",
@@ -67,21 +130,17 @@ class _DeckDetailScreenState extends State<DeckDetailScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Başlık
             Text(
               widget.deck.title,
               style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
             ),
             const SizedBox(height: 8),
-            
-            // Alt Bilgi
             Text(
               "${widget.deck.difficulty} Seviye • ${_deckCards.length} Kart • Oluşturan: ${widget.deck.isMine ? 'Sen' : 'Topluluk'}",
               style: TextStyle(color: Colors.blueGrey.shade400, fontSize: 14),
             ),
             const SizedBox(height: 20), 
 
-            // --- AÇIKLAMA VARSA GÖSTER, YOKSA HİÇ YER KAPLAMA ---
             if (hasDescription) ...[
               Text(
                 widget.deck.description,
@@ -90,7 +149,6 @@ class _DeckDetailScreenState extends State<DeckDetailScreen> {
               const SizedBox(height: 20), 
             ],
 
-            // İstatistik Kartları
             GridView.count(
               padding: EdgeInsets.zero, 
               crossAxisCount: 2,
@@ -102,13 +160,12 @@ class _DeckDetailScreenState extends State<DeckDetailScreen> {
               children: [
                 _buildStatCard(Icons.layers, "Toplam Kart", "${_deckCards.length}"),
                 _buildStatCard(Icons.bar_chart, "Zorluk Seviyesi", widget.deck.difficulty),
-                _buildStatCard(Icons.access_time, "Tahmini Süre", "${(_deckCards.length * 0.1).toInt()} dk"),
+                _buildStatCard(Icons.access_time, "Tahmini Süre", "${(_deckCards.length * 0.1).ceil()} dk"),
                 _buildStatCard(Icons.menu_book, "Kategori", widget.deck.category),
               ],
             ),
             const SizedBox(height: 24),
 
-            // Aksiyon Butonları
             SizedBox(
               width: double.infinity,
               child: _buildActionButton(
@@ -150,9 +207,12 @@ class _DeckDetailScreenState extends State<DeckDetailScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: _buildActionButton(
-                    "Favori", 
+                    _isDeckFavorite ? "Favoride" : "Favori",
+                    icon: _isDeckFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                    baseIconColor: _isDeckFavorite ? Colors.redAccent : Colors.black87,
                     fontSize: 13,
                     height: 50,
+                    onPressed: _handleDeckFavoriteToggle,
                   ),
                 ),
                 if (widget.deck.isMine) ...[
@@ -180,7 +240,6 @@ class _DeckDetailScreenState extends State<DeckDetailScreen> {
             ),
             const SizedBox(height: 32),
 
-            // Kart Önizlemesi Alanı Başlığı
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -211,7 +270,6 @@ class _DeckDetailScreenState extends State<DeckDetailScreen> {
             ),
             const SizedBox(height: 16),
 
-            // --- DİNAMİK KART LİSTESİ (Önizleme) ---
             _isLoadingCards
                 ? const Center(child: CircularProgressIndicator())
                 : _deckCards.isEmpty
@@ -238,6 +296,7 @@ class _DeckDetailScreenState extends State<DeckDetailScreen> {
                             card['front'] ?? '',
                             card['back'] ?? '',
                             isFavorite: card['is_favorited'] ?? false,
+                            onFavoriteTap: () => _handleCardFavoriteToggle(index),
                           );
                         },
                       ),
@@ -332,7 +391,13 @@ class _DeckDetailScreenState extends State<DeckDetailScreen> {
     );
   }
 
-  Widget _buildPreviewCard(String label, String frontWord, String backWord, {bool isFavorite = false}) {
+  Widget _buildPreviewCard(
+    String label,
+    String frontWord,
+    String backWord, {
+    bool isFavorite = false,
+    VoidCallback? onFavoriteTap,
+  }) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10), 
       decoration: BoxDecoration(
@@ -353,10 +418,17 @@ class _DeckDetailScreenState extends State<DeckDetailScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(label, style: TextStyle(fontSize: 11, color: Colors.blueGrey.shade400)),
-              Icon(
-                isFavorite ? Icons.favorite : Icons.favorite_border,
-                size: 18,
-                color: isFavorite ? Colors.redAccent : Colors.grey.shade400,
+              GestureDetector(
+                onTap: onFavoriteTap,
+                behavior: HitTestBehavior.opaque,
+                child: Padding(
+                  padding: const EdgeInsets.all(4.0),
+                  child: Icon(
+                    isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                    size: 20,
+                    color: isFavorite ? Colors.redAccent : Colors.grey.shade400,
+                  ),
+                ),
               ),
             ],
           ),

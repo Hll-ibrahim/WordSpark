@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import 'dashboard_screen.dart';
+import 'favorites_screen.dart';
 import 'learn_screen.dart';
 import 'my_deck_screen.dart';
 import 'favorites_screen.dart';
@@ -17,8 +18,9 @@ class MainLayout extends StatefulWidget {
 final GlobalKey<FavoritesScreenState> _favoritesKey = GlobalKey<FavoritesScreenState>();
 class _MainLayoutState extends State<MainLayout> {
   int _currentIndex = 0;
+  final GlobalKey<FavoritesScreenState> _favoritesKey = GlobalKey<FavoritesScreenState>();
 
-  final List<Widget> _pages = [
+  late final List<Widget> _pages = [
     const DashboardScreen(),
     FavoritesScreen(key: _favoritesKey),
     const LearnScreen(), 
@@ -47,11 +49,11 @@ class _MainLayoutState extends State<MainLayout> {
     );
   }
 
- @override
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.backgroundColorLight,
-      appBar: _buildAppBar(), 
+      appBar: _buildAppBar(),
       body: IndexedStack(
         index: _currentIndex,
         children: _pages,
@@ -67,6 +69,7 @@ class _MainLayoutState extends State<MainLayout> {
       bottomNavigationBar: _buildBottomNavigationBar(),
     );
   }
+
   Widget _buildBottomNavigationBar() {
     return BottomAppBar(
       color: AppTheme.primaryColor.withValues(alpha: 0.15),
@@ -79,9 +82,9 @@ class _MainLayoutState extends State<MainLayout> {
         children: [
           _buildNavItem(0, Icons.home_filled),
           _buildNavItem(1, Icons.star_rounded),
-          const SizedBox(width: 48), 
-          _buildNavItem(3, Icons.menu_book_rounded), 
-          _buildNavItem(4, Icons.workspace_premium_rounded), 
+          const SizedBox(width: 48),
+          _buildNavItem(3, Icons.menu_book_rounded),
+          _buildNavItem(4, Icons.workspace_premium_rounded),
         ],
       ),
     );
