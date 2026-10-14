@@ -5,12 +5,7 @@ import 'login_screen.dart';
 import '/widgets/edit_profile_dialog.dart';
 import 'change_password_screen.dart';
 import 'settings_screen.dart'; 
-
-class ProgressScreen extends StatelessWidget {
-  const ProgressScreen({super.key});
-  @override
-  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('İlerleme')), body: const Center(child: Text('Detaylı grafikler gelecek.')));
-}
+import 'progress_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});

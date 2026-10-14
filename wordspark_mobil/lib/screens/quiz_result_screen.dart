@@ -33,56 +33,23 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
     _syncWithDjangoDatabase();
   }
 
-  Future<void> _syncWithDjangoDatabase() async {
+ Future<void> _syncWithDjangoDatabase() async {
     try {
       int deckIdInt = int.parse(widget.deck.id);
+      final int total = widget.correctCount + widget.wrongCount;
+      final double successRate = total == 0 ? 0.0 : (widget.correctCount / total) * 100;
 
-      // 1. Önce Django'dan bu deste için daha önce bir kayıt var mı diye tüm listeyi çekip ID'yi bulalım
-      final allProgressList = await _activityService.getDeckProgress();
-      int? existingProgressId;
-      int oldScore = 0;
-
-      if (allProgressList != null) {
-        for (var item in allProgressList) {
-          var rawDeck = item["deck"] ?? item["deck_id"];
-          int? itemDeckId;
-          
-          if (rawDeck is Map) {
-            itemDeckId = rawDeck["id"];
-          } else if (rawDeck != null) {
-            itemDeckId = int.tryParse(rawDeck.toString());
-          }
-
-          if (itemDeckId == deckIdInt) {
-            existingProgressId = item["id"];
-            oldScore = item["score"] ?? item["correct_count"] ?? item["correct"] ?? 0;
-            break;
-          }
-        }
-      }
-
-      setState(() {
-        _previousScore = oldScore;
+      // Django'daki StudySessionViewSet'e doğrudan POST atıyoruz
+      await _activityService.createStudySession({
+        "deck": deckIdInt,
+        "duration_minutes": 0,
+        "duration_seconds": 30, // Test süresi 
+        "success_rate": successRate,
+        "cards_learned": widget.correctCount,
       });
 
-      // 2. Eğer ID'yi bulduysak PUT (güncelleme) atalım, bulamadıysak POST atalım
-      if (existingProgressId != null) {
-        await _activityService.updateDeckProgress(existingProgressId, {
-          "deck": deckIdInt,
-          "score": widget.correctCount,
-          "correct_count": widget.correctCount,
-          "wrong_count": widget.wrongCount,
-        });
-      } else {
-        await _activityService.createDeckProgress({
-          "deck": deckIdInt,
-          "score": widget.correctCount,
-          "correct_count": widget.correctCount,
-          "wrong_count": widget.wrongCount,
-        });
-      }
     } catch (e) {
-      print("Django ilerleme senkronizasyon hatasi: $e");
+      print("StudySession senkronizasyon hatasi: $e");
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);

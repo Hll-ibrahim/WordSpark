@@ -241,13 +241,28 @@ class ActivityService {
         Uri.parse(ApiConstants.deckProgress),
         headers: await _headers(),
       );
-      if (response.statusCode == 200) return jsonDecode(response.body);
-      return null;
+
+      print("RAW RESPONSE: ${response.body}"); // Gelen ham veriyi görmek için
+
+      if (response.statusCode == 200) {
+        final decodedData = jsonDecode(utf8.decode(response.bodyBytes));
+
+        if (decodedData is Map<String, dynamic> && decodedData.containsKey('results')) {
+          return decodedData['results'] as List<dynamic>;
+        } 
+        else if (decodedData is List) {
+          return decodedData;
+        }
+        return [];
+      } else {
+        print("deck-progress başarısız: ${response.statusCode}");
+        return [];
+      }
     } catch (e) {
-      return null;
+      print("getDeckProgress hatası: $e");
+      return [];
     }
   }
-
   Future<Map<String, dynamic>?> updateDeckProgress(int id, Map<String, dynamic> data) async {
     try {
       final response = await http.put(
@@ -272,6 +287,24 @@ class ActivityService {
       if (response.statusCode == 201) return jsonDecode(response.body);
       return null;
     } catch (e) {
+      return null;
+    }
+  }
+  // STUDY SESSION (Çalışma ve Quiz Sürelerini Doğru Tabloya Kaydetmek İçin)
+  Future<Map<String, dynamic>?> createStudySession(Map<String, dynamic> data) async {
+    try {
+      final response = await http.post(
+        Uri.parse("${ApiConstants.baseUrl}/api/activity/study-sessions/"), // StudySession API Endpoint'i
+        headers: await _headers(),
+        body: jsonEncode(data),
+      );
+      if (response.statusCode == 201 || response.statusCode == 200) {
+        return jsonDecode(response.body);
+      }
+      print("StudySession kayıt hatası: ${response.statusCode} - ${response.body}");
+      return null;
+    } catch (e) {
+      print("StudySession bağlantı hatası: $e");
       return null;
     }
   }

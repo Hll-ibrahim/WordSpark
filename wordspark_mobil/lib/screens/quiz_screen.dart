@@ -4,6 +4,7 @@ import '../core/theme.dart';
 import '../services/card_service.dart';
 import 'learn_screen.dart';
 import 'quiz_result_screen.dart';
+import '../services/activity_service.dart';
 
 class QuizScreen extends StatefulWidget {
   final Deck deck;
@@ -20,6 +21,7 @@ class _QuizScreenState extends State<QuizScreen> {
   List<Map<String, dynamic>> _allDeckCards = []; 
   bool _isLoading = true;
 
+  final Stopwatch _stopwatch = Stopwatch();
   int _currentIndex = 0;
   int? _selectedOptionIndex;
   bool _isAnswered = false;
@@ -75,6 +77,7 @@ class _QuizScreenState extends State<QuizScreen> {
         setState(() {
           _questions = [];
           _isLoading = false;
+          _stopwatch.start();
         });
       }
     } catch (e) {
@@ -227,6 +230,30 @@ class _QuizScreenState extends State<QuizScreen> {
         _isWrongAnswer = false;
       });
     } else {
+      // 1. Süreyi durdur ve saniyeyi al
+      _stopwatch.stop();
+      final int studyTimeSeconds = _stopwatch.elapsed.inSeconds;
+
+      // 2. Başarı oranını hesapla
+      final int totalQuestions = _correctCount + _wrongCount;
+      final double successRate = totalQuestions > 0 ? (_correctCount / totalQuestions) * 100 : 0.0;
+      
+      // 3. Deste ID'sini al
+      final int deckId = int.tryParse(widget.deck.id) ?? 0;
+
+      // 4. Veriyi arka plana (Django'ya) gönder
+      if (deckId > 0) {
+        ActivityService().createDeckProgress({
+          "deck": deckId,
+          "total_study_time": studyTimeSeconds,
+          "success_rate": successRate,
+          "learned_cards": _correctCount, // Doğru bilinenleri öğrenilmiş kart say
+        }).then((_) {
+          print("Quiz sonucu başarıyla kaydedildi: $studyTimeSeconds saniye, %$successRate başarı.");
+        });
+      }
+
+      // 5. Sonuç ekranına git
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
@@ -240,7 +267,6 @@ class _QuizScreenState extends State<QuizScreen> {
       );
     }
   }
-
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
