@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import '../services/activity_service.dart';
-// 1. ANA İLERLEME (PROGRESS) EKRANI (Dinamik Veri)
 
+// 1. ANA İLERLEME (PROGRESS) EKRANI (Dinamik Veri)
 class ProgressScreen extends StatefulWidget {
   const ProgressScreen({super.key});
 
@@ -41,81 +41,47 @@ class _ProgressScreenState extends State<ProgressScreen> {
 
   Future<void> _loadProgressData() async {
     try {
-      final progressList = await _activityService.getDeckProgress() ?? [];
+      final data = await _activityService.getProgressSummary();
       
-      if (progressList.isEmpty && mounted) {
-        setState(() => _isLoading = false);
+      if (data == null) {
+        if (mounted) setState(() => _isLoading = false);
         return;
       }
 
-      int totalTime = 0;
-      double totalScore = 0.0;
-      int decksWithQuizzes = 0;
+      // Dart'a null olmadığını garantiliyoruz
+      final Map<String, dynamic> responseData = data;
 
-      final now = DateTime.now();
-      List<int> weeklySeconds = List.filled(7, 0);
-      int maxDaySeconds = 1; 
-
-      List<Map<String, dynamic>> parsedRecentDecks = [];
-
-      for (var item in progressList) {
-        if (item is! Map) continue;
-
-        // Backend'den gelen doğru key: "total_study_time"
-        int timeSpent = int.tryParse(item['total_study_time']?.toString() ?? '0') ?? 0; 
-        
-        // Backend şu an success_rate göndermiyor, ileride eklenirse diye hazır tuttuk
-        double successRate = double.tryParse(item['success_rate']?.toString() ?? '0') ?? 0.0;
-        
-        totalTime += timeSpent;
-        if (successRate > 0) {
-          totalScore += successRate;
-          decksWithQuizzes++;
-        }
-
-        // Tarih null gelmiyorsa grafiğe (Öğrenme Aktivitesi) ekle
-        if (item['last_studied_at'] != null && item['last_studied_at'] != "null") {
-          DateTime lastStudied = DateTime.tryParse(item['last_studied_at'].toString()) ?? now;
-          int differenceInDays = now.difference(lastStudied).inDays;
-          
-          if (differenceInDays < 7) {
-            int weekdayIndex = lastStudied.weekday - 1; 
-            weeklySeconds[weekdayIndex] += timeSpent;
-            if (weeklySeconds[weekdayIndex] > maxDaySeconds) {
-              maxDaySeconds = weeklySeconds[weekdayIndex];
-            }
-          }
-        }
-
-        // Son Öğrenilenler Listesi İçin Formatlama
-        parsedRecentDecks.add({
-          "deck_title": item['deck_title'] ?? item['deck']?['title'] ?? "İsimsiz Deste",
-          "learned_cards": item['learned_cards'] ?? 0, // Backend göndermediği için şimdilik 0
-          "last_studied_at": item['last_studied_at'],
-          "full_data": item, 
-        });
+      // 1. Haftalık Grafik Verilerini Yükle
+      final List<dynamic> weeklySecs = responseData['weekly_seconds'] ?? List.filled(7, 0);
+      int maxDaySeconds = 1;
+      for (var sec in weeklySecs) {
+        if ((sec as int) > maxDaySeconds) maxDaySeconds = sec as int;
       }
 
       for (int i = 0; i < 7; i++) {
-        _chartData[i]["seconds"] = weeklySeconds[i];
-        _chartData[i]["value"] = weeklySeconds[i] / maxDaySeconds;
+        int sec = weeklySecs[i] as int;
+        _chartData[i]["seconds"] = sec;
+        _chartData[i]["value"] = sec / maxDaySeconds;
       }
 
-      // Tarihe göre sırala (null olanları en sona at) ve ilk 3'ü al
-      parsedRecentDecks.sort((a, b) {
-        if (a['last_studied_at'] == null) return 1;
-        if (b['last_studied_at'] == null) return -1;
-        DateTime dateA = DateTime.tryParse(a['last_studied_at'].toString()) ?? DateTime.fromMillisecondsSinceEpoch(0);
-        DateTime dateB = DateTime.tryParse(b['last_studied_at'].toString()) ?? DateTime.fromMillisecondsSinceEpoch(0);
-        return dateB.compareTo(dateA);
-      });
+      // 2. Son Öğrenilenler Listesini Düzenle
+      final List<dynamic> recents = responseData['recent_decks'] ?? [];
+      List<Map<String, dynamic>> parsedRecentDecks = recents.map((e) {
+        return {
+          "deck_title": e['deck_title'],
+          "learned_cards": e['learned_cards'],
+          "last_studied_at": e['last_studied_at'],
+          "full_data": e,
+        };
+      }).toList();
 
+      // 3. Ekrana Bas
       if (mounted) {
         setState(() {
-          _learnedDecksCount = progressList.length;
-          _totalStudyTimeSeconds = totalTime;
-          _averageQuizSuccess = decksWithQuizzes > 0 ? (totalScore / decksWithQuizzes) : 0.0;
-          _recentDecks = parsedRecentDecks.take(3).toList();
+          _learnedDecksCount = responseData['learned_decks_count'] ?? 0;
+          _totalStudyTimeSeconds = responseData['total_study_time_seconds'] ?? 0;
+          _averageQuizSuccess = (responseData['average_quiz_success'] ?? 0.0).toDouble();
+          _recentDecks = parsedRecentDecks;
           _isLoading = false;
         });
       }
@@ -127,7 +93,6 @@ class _ProgressScreenState extends State<ProgressScreen> {
     }
   }
 
-  // Tarih null gelirse uygulamayı çökertmemesi için güncellendi
   String _formatTimeAgo(String? dateStr) {
     if (dateStr == null || dateStr == "null" || dateStr.isEmpty) return "Henüz çalışılmadı";
     DateTime date = DateTime.tryParse(dateStr) ?? DateTime.now();
@@ -215,7 +180,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
                             final deck = _recentDecks[index];
                             return _buildClickableDeckCard(
                               context: context,
-                              title: deck["deck_title"],
+                              title: deck["deck_title"] ?? "İsimsiz",
                               subtitle: "${deck["learned_cards"]} kart öğrenildi",
                               timeText: _formatTimeAgo(deck["last_studied_at"]),
                               fullData: deck["full_data"],
@@ -259,14 +224,19 @@ class _ProgressScreenState extends State<ProgressScreen> {
   }
 
   Widget _buildVerticalBarChart() {
-    // Grafikteki Y ekseni için en yüksek saniyeyi baz alarak 4 kademe oluşturma
     int maxSec = _chartData.map((e) => e['seconds'] as int).reduce((a, b) => a > b ? a : b);
-    maxSec = maxSec == 0 ? 60 : maxSec; // 0'sa en az 1 dk gibi göster
+    maxSec = maxSec == 0 ? 60 : maxSec;
 
     String fMins(double ratio) {
       int s = (maxSec * ratio).toInt();
-      if (s < 60 && s > 0) return "$s sn";
-      return "${s ~/ 60} dk";
+      if (s == 0) return "0 sn";
+      
+      int m = s ~/ 60;
+      int rSec = s % 60;
+      
+      if (m == 0) return "$s sn";
+      if (rSec == 0) return "$m dk";
+      return "$m dk $rSec sn"; // Hem dakikayı hem saniyeyi gösterir
     }
 
     return Container(
@@ -279,7 +249,6 @@ class _ProgressScreenState extends State<ProgressScreen> {
       ),
       child: Row(
         children: [
-          // Y Ekseni (Gerçek değerlere göre dinamik oranlar)
           Column(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.end,
@@ -288,7 +257,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
               Text(fMins(0.75), style: const TextStyle(fontSize: 11, color: Colors.grey)),
               Text(fMins(0.50), style: const TextStyle(fontSize: 11, color: Colors.grey)),
               Text(fMins(0.25), style: const TextStyle(fontSize: 11, color: Colors.grey)),
-              const Text("0 dk", style: TextStyle(fontSize: 11, color: Colors.grey)),
+              const Text("0 sn", style: TextStyle(fontSize: 11, color: Colors.grey)),
               const SizedBox(height: 14), 
             ],
           ),
@@ -306,7 +275,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
                         width: 24,
                         alignment: Alignment.bottomCenter,
                         child: FractionallySizedBox(
-                          heightFactor: data["value"] > 0 ? data["value"].clamp(0.05, 1.0) : 0,
+                          heightFactor: data["value"] > 0 ? (data["value"] as double).clamp(0.05, 1.0) : 0,
                           child: Container(
                             decoration: BoxDecoration(
                               color: const Color(0xFF6366F1),
@@ -382,29 +351,31 @@ class _ProgressScreenState extends State<ProgressScreen> {
     );
   }
 }
-// 2. AKTİVİTE DETAYI EKRANI (Dinamik Veri)
+// 2. AKTİVİTE DETAYI EKRANI (Mobil Odaklı UX)
 class ActivityDetailScreen extends StatelessWidget {
   final String deckTitle;
   final Map<String, dynamic> progressData;
   
   const ActivityDetailScreen({super.key, required this.deckTitle, required this.progressData});
 
-  String _formatDuration(int totalSeconds) {
-    int minutes = totalSeconds ~/ 60;
-    int seconds = totalSeconds % 60;
-    if (minutes == 0) return "$seconds sn";
-    return "$minutes dk $seconds sn";
-  }
-
   @override
   Widget build(BuildContext context) {
-    // API'den gelen verileri güvenli şekilde ayıklama
-    final int learnedCards = int.tryParse(progressData['learned_cards']?.toString() ?? '0') ?? 0;
-    final double successRate = double.tryParse(progressData['success_rate']?.toString() ?? '0') ?? 0.0;
-    final int studyTimeSeconds = int.tryParse(progressData['study_time']?.toString() ?? '0') ?? 0;
-    
-    // Quiz Geçmişi Dizisi (Eğer backend 'quiz_history' diye bir liste gönderiyorsa)
     final List<dynamic> quizHistory = progressData['quiz_history'] ?? [];
+
+    // Yeni UX Metriklerinin Hesaplanması
+    int totalAttempts = quizHistory.length;
+    double bestScore = 0.0;
+    double lastScore = 0.0;
+
+    if (quizHistory.isNotEmpty) {
+      // Liste sondan başa doğru geldiği için ilk eleman 'son' denemedir
+      lastScore = double.tryParse(quizHistory.first['success_rate']?.toString() ?? '0') ?? 0.0;
+      
+      for (var q in quizHistory) {
+        double currentScore = double.tryParse(q['success_rate']?.toString() ?? '0') ?? 0.0;
+        if (currentScore > bestScore) bestScore = currentScore;
+      }
+    }
 
     return Scaffold(
       backgroundColor: const Color(0xFFF4F6F8),
@@ -419,11 +390,11 @@ class ActivityDetailScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              "$deckTitle - Aktivite Detayı",
+              deckTitle,
               style: const TextStyle(color: Color(0xFF1E293B), fontWeight: FontWeight.bold, fontSize: 18),
             ),
             Text(
-              "Bu destedeki çalışma ve quiz performansınız",
+              "Performans ve Trend Analizi",
               style: TextStyle(fontSize: 12, color: Colors.blueGrey.shade400, fontWeight: FontWeight.normal),
             ),
           ],
@@ -435,7 +406,7 @@ class ActivityDetailScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // BAŞARI İLERLEMESİ GRAFİĞİ (Ortalama sonuca göre konumlanan çizgi)
+            // DİNAMİK EĞİLİM GRAFİĞİ
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
@@ -447,32 +418,33 @@ class ActivityDetailScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    "Başarı İlerlemesi (Quiz Geçmişi)",
+                    "Başarı Trendi",
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
                   ),
                   const SizedBox(height: 20),
-                  _buildLineChartMockup(successRate),
+                  _buildLineAreaChart(quizHistory),
                 ],
               ),
             ),
             const SizedBox(height: 20),
 
-            // ORTADAKİ 3'LÜ KARTLAR (Dinamik veriler)
+            // MOBİL ODAKLI ÖZET KARTLARI
             IntrinsicHeight(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(child: _buildDetailStatCard("ÇALIŞILAN\nKART", "$learnedCards", const Color(0xFF6366F1))),
+                  Expanded(child: _buildDetailStatCard("TOPLAM\nDENEME", "$totalAttempts", const Color(0xFF6366F1))),
                   const SizedBox(width: 12),
-                  Expanded(child: _buildDetailStatCard("BAŞARI\nORANI", "%${successRate.toInt()}", Colors.green)),
+                  Expanded(child: _buildDetailStatCard("EN İYİ\nSKOR", "%${bestScore.toInt()}", Colors.green)),
                   const SizedBox(width: 12),
-                  Expanded(child: _buildDetailStatCard("ÇALIŞMA\nSÜRESİ", _formatDuration(studyTimeSeconds), Colors.blue)),
+                  Expanded(child: _buildDetailStatCard("SON\nSKOR", "%${lastScore.toInt()}", 
+                    lastScore >= 80 ? Colors.green : (lastScore >= 50 ? Colors.orange : Colors.red))),
                 ],
               ),
             ),
             const SizedBox(height: 20),
 
-            // GEÇMİŞ QUİZ DENEMELERİ (Dinamik Liste)
+            // DETAYLI LİSTE
             Container(
               decoration: BoxDecoration(
                 color: Colors.white,
@@ -485,13 +457,11 @@ class ActivityDetailScreen extends StatelessWidget {
                   const Padding(
                     padding: EdgeInsets.all(20),
                     child: Text(
-                      "Geçmiş Quiz Denemeleri",
+                      "Tüm Denemeler",
                       style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
                     ),
                   ),
                   Divider(color: Colors.grey.shade200, height: 1),
-                  
-                  // Tablo Başlıkları
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                     child: Row(
@@ -506,7 +476,6 @@ class ActivityDetailScreen extends StatelessWidget {
                   ),
                   Divider(color: Colors.grey.shade200, height: 1),
 
-                  // Tablo Verisi (API'den liste geliyorsa döngüye alıyoruz)
                   if (quizHistory.isEmpty)
                     const Padding(
                       padding: EdgeInsets.all(20),
@@ -520,8 +489,8 @@ class ActivityDetailScreen extends StatelessWidget {
                       separatorBuilder: (_, __) => Divider(color: Colors.grey.shade100, height: 1),
                       itemBuilder: (context, index) {
                         final q = quizHistory[index];
-                        final dateRaw = DateTime.tryParse(q['date']?.toString() ?? '') ?? DateTime.now();
-                        final dateStr = DateFormat('dd MMM yyyy\nHH:mm', 'tr').format(dateRaw);
+                        final dateRaw = DateTime.tryParse(q['date']?.toString() ?? '')?.toLocal() ?? DateTime.now();
+                        final dateStr = DateFormat('dd.MM.yyyy\nHH:mm').format(dateRaw);
                         
                         final int total = int.tryParse(q['total_questions']?.toString() ?? '0') ?? 0;
                         final int correct = int.tryParse(q['correct_answers']?.toString() ?? '0') ?? 0;
@@ -546,9 +515,12 @@ class ActivityDetailScreen extends StatelessWidget {
                                       alignment: Alignment.centerLeft,
                                       decoration: BoxDecoration(color: Colors.grey.shade200, borderRadius: BorderRadius.circular(3)),
                                       child: FractionallySizedBox(
-                                        widthFactor: rate / 100,
+                                        widthFactor: (rate / 100).clamp(0.0, 1.0),
                                         child: Container(
-                                          decoration: BoxDecoration(color: const Color(0xFF6366F1), borderRadius: BorderRadius.circular(3)),
+                                          decoration: BoxDecoration(
+                                            color: rate >= 80 ? Colors.green : (rate >= 50 ? Colors.orange : Colors.red),
+                                            borderRadius: BorderRadius.circular(3),
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -571,45 +543,26 @@ class ActivityDetailScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildLineChartMockup(double currentSuccessRate) {
-    final List<String> yAxis = ["100%", "80%", "60%", "40%", "20%", "0%"];
-    
-    // Yüksekliği başarı oranına göre ayarlama (Bottom'dan yukarı doğru oran)
-    double bottomPosition = (currentSuccessRate / 100) * 120; // Max yükseklik yaklaşık 120px
+  Widget _buildLineAreaChart(List<dynamic> history) {
+    if (history.isEmpty) {
+      return const SizedBox(
+        height: 180,
+        child: Center(child: Text("Henüz grafik için veri yok", style: TextStyle(color: Colors.grey))),
+      );
+    }
+
+    final chartData = history.reversed.toList();
+    final List<double> points = [];
+
+    for (var q in chartData) {
+      points.add(double.tryParse(q['success_rate']?.toString() ?? '0') ?? 0.0);
+    }
 
     return SizedBox(
-      height: 160, 
-      child: Stack(
-        children: [
-          Column(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: yAxis.map((val) {
-              return Row(
-                children: [
-                  SizedBox(width: 36, child: Text(val, style: const TextStyle(fontSize: 11, color: Colors.grey))),
-                  Expanded(child: Divider(color: Colors.grey.shade200, thickness: 1)),
-                ],
-              );
-            }).toList(),
-          ),
-          Positioned(
-            bottom: bottomPosition + 15, // Eksen hizasına oturtmak için +15 offset
-            left: 40,
-            child: Container(
-              width: 12, height: 12,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFF6366F1), width: 3),
-              ),
-            ),
-          ),
-          const Positioned(
-            bottom: -5,
-            left: 20,
-            child: Text("Güncel Durum", style: TextStyle(fontSize: 11, color: Colors.grey)),
-          ),
-        ],
+      height: 180, // Gereksiz metin boşlukları alındı, grafik daha kompakt
+      width: double.infinity,
+      child: CustomPaint(
+        painter: AreaLineChartPainter(points: points),
       ),
     );
   }
@@ -640,4 +593,97 @@ class ActivityDetailScreen extends StatelessWidget {
   TextStyle _tableDataStyle({Color? color, double size = 15}) {
     return TextStyle(fontSize: size, fontWeight: FontWeight.bold, color: color ?? const Color(0xFF1E293B));
   }
+}
+
+// X EKSENİ TEMİZLENMİŞ CUSTOM PAINTER
+class AreaLineChartPainter extends CustomPainter {
+  final List<double> points;
+
+  AreaLineChartPainter({required this.points});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (points.isEmpty) return;
+
+    final double textWidth = 35.0;
+    final double chartLeft = textWidth + 10;
+    final double chartWidth = size.width - chartLeft;
+    final double chartHeight = size.height; // Tam alan kullanımı
+
+    final paintLine = Paint()
+      ..color = const Color(0xFF6366F1)
+      ..strokeWidth = 3.0
+      ..style = PaintingStyle.stroke;
+
+    final paintArea = Paint()
+      ..color = const Color(0xFF6366F1).withOpacity(0.08)
+      ..style = PaintingStyle.fill;
+
+    final paintDotFill = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.fill;
+
+    final paintDotBorder = Paint()
+      ..color = const Color(0xFF6366F1)
+      ..strokeWidth = 3.0
+      ..style = PaintingStyle.stroke;
+
+    final textStyle = TextStyle(color: Colors.grey.shade500, fontSize: 11);
+
+    // Y Ekseni Yüzdeleri ve Grid Çizgileri
+    final yLabels = ['100%', '80%', '60%', '40%', '20%', '0%'];
+    for (int i = 0; i <= 5; i++) {
+      double y = (chartHeight / 5) * i;
+      // 0% tam alt çizgiye yapışmasın diye hafif yukarı itiyoruz
+      double textY = y == chartHeight ? y - 12 : y - 6; 
+      
+      final textPainter = TextPainter(
+        text: TextSpan(text: yLabels[i], style: textStyle),
+        textDirection: TextDirection.ltr,
+      )..layout(maxWidth: textWidth);
+      textPainter.paint(canvas, Offset(0, textY));
+
+      final gridPaint = Paint()
+        ..color = Colors.grey.shade200
+        ..strokeWidth = 1;
+      canvas.drawLine(Offset(chartLeft, y), Offset(size.width, y), gridPaint);
+    }
+
+    // Nokta Koordinatları
+    List<Offset> coords = [];
+    double stepX = points.length > 1 ? chartWidth / (points.length - 1) : chartWidth / 2;
+    
+    for (int i = 0; i < points.length; i++) {
+      double x = points.length == 1 ? chartLeft + stepX : chartLeft + (i * stepX);
+      double y = chartHeight - ((points[i] / 100) * chartHeight);
+      coords.add(Offset(x, y));
+    }
+
+    // Alt Alan Çizimi (Area)
+    final pathArea = Path();
+    pathArea.moveTo(coords.first.dx, chartHeight);
+    for (var c in coords) {
+      pathArea.lineTo(c.dx, c.dy);
+    }
+    pathArea.lineTo(coords.last.dx, chartHeight);
+    pathArea.close();
+    canvas.drawPath(pathArea, paintArea);
+
+    // Trend Çizgisi
+    final pathLine = Path();
+    pathLine.moveTo(coords.first.dx, coords.first.dy);
+    for (int i = 1; i < coords.length; i++) {
+      pathLine.lineTo(coords[i].dx, coords[i].dy);
+    }
+    canvas.drawPath(pathLine, paintLine);
+
+    // Veri Noktaları (Sadece nokta çiziliyor, yazı yok)
+    for (int i = 0; i < coords.length; i++) {
+      canvas.drawCircle(coords[i], 5, paintDotFill);
+      canvas.drawCircle(coords[i], 5, paintDotBorder);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
 }

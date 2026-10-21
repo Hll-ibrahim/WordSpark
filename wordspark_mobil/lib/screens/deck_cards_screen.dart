@@ -6,7 +6,7 @@ import 'learn_screen.dart';
 class DeckCardsScreen extends StatefulWidget {
   final Deck deck;
 
-  const DeckCardsScreen({super.key, required this.deck});
+  const DeckCardsScreen({super.key, required this.deck, required deckId, required deckTitle});
 
   @override
   State<DeckCardsScreen> createState() => _DeckCardsScreenState();

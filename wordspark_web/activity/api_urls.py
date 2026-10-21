@@ -1,5 +1,6 @@
+from django.urls import path
 from rest_framework.routers import DefaultRouter
-from .api_views import FavoriteDeckViewSet, FavoriteCardViewSet,UserDeckProgressViewSet, UserCardProgressViewSet,LearningActivityViewSet, StudySessionViewSet
+from .api_views import FavoriteDeckViewSet, FavoriteCardViewSet,UserDeckProgressViewSet, UserCardProgressViewSet,LearningActivityViewSet, StudySessionViewSet,ProgressSummaryAPIView
 app_name = 'activity_api'
 
 router = DefaultRouter()
@@ -19,4 +20,7 @@ router.register(r'deck-progress', UserDeckProgressViewSet, basename='deck-progre
 router.register(r'card-progress', UserCardProgressViewSet, basename='card-progress')
 router.register(r'learning-activities', LearningActivityViewSet, basename='learning-activity')
 router.register(r'study-sessions', StudySessionViewSet, basename='study-session')
-urlpatterns = router.urls
+# APIView'lar için URL listesini router ile birleştiriyoruz
+urlpatterns = [
+    path('progress-summary/', ProgressSummaryAPIView.as_view(), name='progress-summary'),
+] + router.urls

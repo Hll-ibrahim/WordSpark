@@ -252,7 +252,9 @@ class _DeckDetailScreenState extends State<DeckDetailScreen> {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (context) => DeckCardsScreen(deck: widget.deck),
+                        builder: (context) => DeckCardsScreen(deck: widget.deck,
+                        deckId: int.parse(widget.deck.id),
+                        deckTitle: widget.deck.title,),
                       ),
                     ).then((_) => _fetchDeckCards());
                   },

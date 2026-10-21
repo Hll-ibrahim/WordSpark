@@ -294,7 +294,7 @@ class ActivityService {
   Future<Map<String, dynamic>?> createStudySession(Map<String, dynamic> data) async {
     try {
       final response = await http.post(
-        Uri.parse("${ApiConstants.baseUrl}/api/activity/study-sessions/"), // StudySession API Endpoint'i
+        Uri.parse("${ApiConstants.baseUrl}/activity/study-sessions/"), // StudySession API Endpoint'i
         headers: await _headers(),
         body: jsonEncode(data),
       );
@@ -305,6 +305,21 @@ class ActivityService {
       return null;
     } catch (e) {
       print("StudySession bağlantı hatası: $e");
+      return null;
+    }
+  }
+  Future<Map<String, dynamic>?> getProgressSummary() async {
+    try {
+      final response = await http.get(
+        Uri.parse("${ApiConstants.baseUrl}/activity/progress-summary/"),
+        headers: await _headers(),
+      );
+      if (response.statusCode == 200) {
+        return jsonDecode(utf8.decode(response.bodyBytes));
+      }
+      return null;
+    } catch (e) {
+      print("İlerleme özeti çekme hatası: $e");
       return null;
     }
   }

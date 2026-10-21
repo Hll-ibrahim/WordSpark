@@ -4,6 +4,8 @@ import '../services/card_service.dart';
 import 'profile_screen.dart'; 
 import 'deck_detail_screen.dart';
 import 'learn_screen.dart'; 
+import 'deck_cards_screen.dart';
+import 'study_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -259,43 +261,71 @@ class _DashboardScreenState extends State<DashboardScreen> {
       child: Text(message, textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade500, fontSize: 14)),
     );
   }
-
-  Widget _buildContinueLearningCard(Map<String, dynamic> data) {
+Widget _buildContinueLearningCard(Map<String, dynamic> data) {
     final title = data['title'] ?? 'Deste';
     final progress = (data['completion_percentage'] ?? 0).toDouble();
+    final deckId = data['id'];
     
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppTheme.cardColorLight, 
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF1E293B))),
-          const SizedBox(height: 12),
-          LinearProgressIndicator(
-            value: progress / 100,
-            backgroundColor: Colors.grey.shade200,
-            color: Colors.black87,
-            minHeight: 6,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('%${progress.toInt()} Tamamlandı', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.blueGrey.shade700)),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                decoration: BoxDecoration(color: AppTheme.primaryColor, borderRadius: BorderRadius.circular(20)),
-                child: const Text('Devam Et ➔', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white)),
-              ),
-            ],
-          )
-        ],
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: () {
+        if (deckId != null) {
+          // Dashboard verilerinden hızlıca bir Deck nesnesi türetiyoruz
+        final currentDeck = Deck(
+            id: deckId.toString(), 
+            title: title,
+            difficulty: data['difficulty_level'] ?? 'Bilinmiyor',
+            description: 'Kaldığın yerden devam et.', 
+            category: 'Genel', 
+            isMine: true, 
+            isFavorite: false,
+            createdAt: DateTime.now(),
+            cardCount: data['total_cards'] ?? 0,
+            popularityScore: 0, 
+          );
+
+          // Doğrudan çalışma ekranına yönlendiriyoruz
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => StudyScreen(deck: currentDeck),
+            ),
+          );
+        }
+      },
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppTheme.cardColorLight, 
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.grey.shade200),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF1E293B))),
+            const SizedBox(height: 12),
+            LinearProgressIndicator(
+              value: progress > 0 ? progress / 100 : 0,
+              backgroundColor: Colors.grey.shade200,
+              color: Colors.black87,
+              minHeight: 6,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('%${progress.toInt()} Tamamlandı', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.blueGrey.shade700)),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  decoration: BoxDecoration(color: AppTheme.primaryColor, borderRadius: BorderRadius.circular(20)),
+                  child: const Text('Devam Et ➔', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white)),
+                ),
+              ],
+            )
+          ],
+        ),
       ),
     );
   }
