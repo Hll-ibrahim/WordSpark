@@ -6,19 +6,12 @@ import re
 from datetime import timedelta
 import pytz
 from django.shortcuts import render, redirect, get_object_or_404
-from django.http import JsonResponse, request
-from django.db import models
+from django.http import JsonResponse, Http404
 from django.db.models import Count, Exists, OuterRef, Q, F, Sum, Avg
 from django.contrib import messages
 from django.utils import timezone
 from django.contrib.auth.decorators import login_required
 from django.views.decorators.csrf import ensure_csrf_cookie
-from rest_framework import viewsets, status
-from rest_framework.decorators import action
-from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated, IsAdminUser
-from rest_framework.views import APIView, Http404
-from rest_framework.exceptions import PermissionDenied
 
 from users.models import (
     User,
@@ -36,16 +29,6 @@ from .models import (
     QuizQuestion, 
     QuizAnswer
 )
-from .serializers import (
-    CategorySerializer, 
-    DeckListSerializer, 
-    DeckDetailSerializer,
-    CardSerializer, 
-    CardSummarySerializer, 
-    QuizSerializer
-)
-from .permissions import IsOwnerOrReadOnly, IsDeckOwner
-
 from activity.models import (
     FavoriteDeck, 
     FavoriteCard, 
@@ -60,157 +43,6 @@ def get_accessible_deck(deck_id, user):
     if deck.visibility != 'public' and deck.creator != user:
         raise Http404("Deste bulunamadı.")
     return deck
-
-class CategoryViewSet(viewsets.ModelViewSet):
-    queryset = Category.objects.all()
-    serializer_class = CategorySerializer
-
-    def get_permissions(self):
-        if self.action in ['list', 'retrieve']:
-            permission_classes = [IsAuthenticated]
-        else:
-            permission_classes = [IsAdminUser]
-        return [permission() for permission in permission_classes]
-
-
-class DeckViewSet(viewsets.ModelViewSet):
-    permission_classes = [IsAuthenticated, IsOwnerOrReadOnly]
-
-    def get_permissions(self):
-        if self.action == 'favorite':
-            return [IsAuthenticated()]
-        return [permission() for permission in self.permission_classes]
-    
-    def get_serializer_class(self):
-        if self.action == 'retrieve':
-            return DeckDetailSerializer
-        return DeckListSerializer
-
-    filterset_fields = ['category', 'difficulty_level', 'visibility', 'creator']
-    search_fields = ['title', 'description']
-
-    def get_queryset(self):
-        user = self.request.user
-        favorite_subquery = FavoriteDeck.objects.filter(user=user, deck=OuterRef('pk'))
-        return Deck.objects.filter(
-            models.Q(visibility='public') | models.Q(creator=user)
-        ).select_related('category', 'creator').annotate(
-            card_count=Count('cards', distinct=True),
-            is_favorited=Exists(favorite_subquery)
-        )
-
-    def perform_create(self, serializer):
-        serializer.save(creator=self.request.user)
-        
-    @action(detail=True, methods=['post'])
-    def favorite(self, request, pk=None):
-        deck = self.get_object()
-
-        favorite, created = FavoriteDeck.objects.get_or_create(
-            user=request.user,
-            deck=deck
-        )
-
-        if not created:
-            favorite.delete()
-            is_favorited = False
-        else:
-            is_favorited = True
-
-        return Response({
-            'deck_id': deck.id,
-            'is_favorited': is_favorited
-        })      
-
-    @action(detail=True, methods=['get'], url_path='summary')
-    def summary(self, request, pk=None):
-        deck = self.get_object()
-        known_card_ids = UserCardProgress.objects.filter(
-            user=request.user, card__deck=deck, repetition_level__gt=0
-        ).values_list('card_id', flat=True)
-        known_cards = list(deck.cards.filter(id__in=known_card_ids))
-        unknown_cards = list(deck.cards.exclude(id__in=known_card_ids))
-        return Response({
-            'deck_id': deck.id,
-            'deck_title': deck.title,
-            'total_cards': len(known_cards) + len(unknown_cards),
-            'known_count': len(known_cards),
-            'unknown_count': len(unknown_cards),
-            'known_cards': CardSummarySerializer(known_cards, many=True).data,
-            'unknown_cards': CardSummarySerializer(unknown_cards, many=True).data,
-        })
-        
-        
-class CardViewSet(viewsets.ModelViewSet):
-    serializer_class = CardSerializer
-    filterset_fields = ['deck']
-
-    def get_permissions(self):
-        if self.action in ['review', 'favorite']:
-            permission_classes = [IsAuthenticated]
-        else:
-            permission_classes = [IsAuthenticated, IsDeckOwner]
-        return [permission() for permission in permission_classes]
-
-    def get_queryset(self):
-        user = self.request.user
-        favorite_subquery = FavoriteCard.objects.filter(user=user, card=OuterRef('pk'))
-        return Card.objects.filter(
-            models.Q(deck__visibility='public') | models.Q(deck__creator=user)
-        ).select_related('deck').annotate(is_favorited=Exists(favorite_subquery))
-
-    def perform_create(self, serializer):
-        deck = serializer.validated_data.get('deck')
-        if deck is None or deck.creator_id != self.request.user.id:
-            raise PermissionDenied('You can only add cards to your own decks.')
-        serializer.save()
-    
-    @action(detail=True, methods=['post'], url_path='review')
-    def review(self, request, pk=None):
-        card = self.get_object()
-        is_known = request.data.get('is_known')
-
-        if not isinstance(is_known, bool):
-            return Response({'detail': 'is_known must be a boolean.'}, status=status.HTTP_400_BAD_REQUEST)
-
-        progress, created = UserCardProgress.objects.get_or_create(user=request.user, card=card)
-        now = timezone.now()
-        progress.repetition_count += 1
-        progress.last_studied_at = now
-
-        if is_known:
-            progress.repetition_level = min(progress.repetition_level + 1, 4)
-            intervals = {1: 1, 2: 3, 3: 7, 4: 30}
-            days = intervals[progress.repetition_level]
-            progress.next_review_at = now + timedelta(days=days)
-        else:
-            progress.repetition_level = 0
-            progress.next_review_at = now
-
-        progress.save()
-
-        return Response({
-            'card_id': card.id,
-            'is_known': is_known,
-            'repetition_level': progress.repetition_level,
-            'repetition_count': progress.repetition_count,
-            'next_review_at': progress.next_review_at,
-            'last_studied_at': progress.last_studied_at,
-        }, status=status.HTTP_200_OK)
-
-    @action(detail=True, methods=['post'], url_path='favorite')
-    def favorite(self, request, pk=None):
-        card = self.get_object()
-        favorite = FavoriteCard.objects.filter(user=request.user, card=card)
-        if favorite.exists():
-            favorite.delete()
-            is_favorited = False
-        else:
-            FavoriteCard.objects.create(user=request.user, card=card)
-            is_favorited = True
-
-        return Response({'card_id': card.id, 'is_favorited': is_favorited}, status=status.HTTP_200_OK)
-    
 
 @login_required
 def dashboard_view(request):
@@ -543,7 +375,7 @@ def create_card_view(request, deck_id=None):
                 tag=tag
             )
             messages.success(request, 'Kart başarıyla eklendi!')
-            return redirect('card:create_card_with_id', deck_id=deck.id) if deck_id else redirect('create_card')
+            return redirect('card:create_card_with_id', deck_id=deck.id)
             
     cards = (
     deck.cards
@@ -560,193 +392,6 @@ def create_card_view(request, deck_id=None):
 )
     context = {'deck': deck, 'cards': cards}
     return render(request, 'create_card.html', context)
-
-
-class QuizViewSet(viewsets.ModelViewSet):
-    serializer_class = QuizSerializer
-    permission_classes = [IsAuthenticated]
-
-    def get_queryset(self):
-        return Quiz.objects.filter(user=self.request.user).select_related('deck').prefetch_related('questions')
-
-    @action(detail=False, methods=['post'], url_path='start-quiz')
-    def start_quiz(self, request):
-        deck_id = request.data.get('deck_id')
-        requested_count = request.data.get('question_count', 10)
-
-        if not deck_id:
-            return Response({'detail': 'deck_id is required.'}, status=status.HTTP_400_BAD_REQUEST)
-
-        try:
-            requested_count = int(requested_count)
-        except (TypeError, ValueError):
-            return Response({'detail': 'question_count must be an integer.'}, status=status.HTTP_400_BAD_REQUEST)
-
-        if requested_count <= 0:
-            return Response({'detail': 'question_count must be greater than 0.'}, status=status.HTTP_400_BAD_REQUEST)
-
-        try:
-            deck = Deck.objects.get(
-                models.Q(visibility='public') | models.Q(creator=request.user),
-                id=deck_id
-            )
-        except Deck.DoesNotExist:
-            return Response({'detail': 'Deck not found.'}, status=status.HTTP_404_NOT_FOUND)
-
-        cards = list(deck.cards.all())
-        if not cards:
-            return Response({'detail': 'This deck has no cards.'}, status=status.HTTP_400_BAD_REQUEST)
-
-        sample_size = min(requested_count, len(cards))
-        selected_cards = random.sample(cards, sample_size)
-        quiz = Quiz.objects.create(user=request.user, deck=deck, total_questions=sample_size)
-
-        for card in selected_cards:
-            question_text = f"{card.front} kelimesinin Türkçe karşılığı nedir?"
-            correct_answer = card.back
-
-            if card.example_sentence and re.search(rf'\b{re.escape(card.front)}\b', card.example_sentence, re.IGNORECASE):
-                question_text = re.sub(rf'\b{re.escape(card.front)}\b', '_______', card.example_sentence, count=1, flags=re.IGNORECASE)
-                correct_answer = card.front
-                options = [correct_answer]
-                other_cards = [other_card for other_card in cards if other_card.id != card.id]
-                random.shuffle(other_cards)
-                for other_card in other_cards:
-                    if other_card.front not in options:
-                        options.append(other_card.front)
-                    if len(options) == 4:
-                        break
-            else:
-                options = [correct_answer]
-                other_cards = [other_card for other_card in cards if other_card.id != card.id]
-                random.shuffle(other_cards)
-                for other_card in other_cards:
-                    if other_card.back not in options:
-                        options.append(other_card.back)
-                    if len(options) == 4:
-                        break
-
-            random.shuffle(options)
-            QuizQuestion.objects.create(quiz=quiz, card=card, question_text=question_text, correct_answer=correct_answer, options=options)
-            
-        return Response(QuizSerializer(quiz).data, status=status.HTTP_201_CREATED)
-        
-    @action(detail=True, methods=['post'], url_path='answer')
-    def answer(self, request, pk=None):
-        quiz = self.get_object()
-        question_id = request.data.get('question_id')
-        user_answer = request.data.get('user_answer')
-
-        if not question_id or user_answer is None:
-            return Response({'detail': 'question_id and user_answer are required.'}, status=status.HTTP_400_BAD_REQUEST)
-
-        try:
-            question = quiz.questions.get(id=question_id)
-        except QuizQuestion.DoesNotExist:
-            return Response({'detail': 'Question not found in this quiz.'}, status=status.HTTP_404_NOT_FOUND)
-
-        if QuizAnswer.objects.filter(quiz=quiz, question=question).exists():
-            return Response({'detail': 'This question has already been answered.'}, status=status.HTTP_400_BAD_REQUEST)
-
-        is_correct = (user_answer.strip().lower() == question.correct_answer.strip().lower())
-        answer = QuizAnswer.objects.create(quiz=quiz, question=question, user_answer=user_answer, is_correct=is_correct)
-
-        return Response({
-            'question_id': question.id,
-            'user_answer': user_answer,
-            'correct_answer': question.correct_answer,
-            'is_correct': is_correct,
-            'answer_id': answer.id,
-        }, status=status.HTTP_201_CREATED)
-        
-    @action(detail=True, methods=['post'], url_path='complete')
-    def complete(self, request, pk=None):
-        quiz = self.get_object()
-
-        if quiz.completed_at is not None:
-            return Response({'detail': 'Quiz is already completed.'}, status=status.HTTP_400_BAD_REQUEST)
-
-        answered_count = QuizAnswer.objects.filter(quiz=quiz).count()
-        if answered_count < quiz.total_questions:
-            return Response({
-                'detail': 'All questions must be answered before completing the quiz.',
-                'answered_count': answered_count,
-                'total_questions': quiz.total_questions,
-            }, status=status.HTTP_400_BAD_REQUEST)
-
-        correct_count = QuizAnswer.objects.filter(quiz=quiz, is_correct=True).count()
-        total_questions = quiz.total_questions
-        wrong_count = total_questions - correct_count
-        success_rate = ((correct_count / total_questions) * 100 if total_questions > 0 else 0)
-        completion_time = timezone.now()
-        
-        previous_quiz = Quiz.objects.filter(
-            user=request.user, deck=quiz.deck, completed_at__isnull=False, completed_at__lt=completion_time
-        ).order_by('-completed_at').first()
-
-        previous_score = None
-        previous_correct_count = None
-        previous_total_questions = None
-        improvement = None
-
-        if previous_quiz:
-            previous_correct_count = QuizAnswer.objects.filter(quiz=previous_quiz, is_correct=True).count()
-            previous_total_questions = previous_quiz.total_questions
-            previous_score = ((previous_correct_count / previous_total_questions) * 100 if previous_total_questions > 0 else 0)
-
-            if success_rate > previous_score:
-                improvement = 'Geliştirildi'
-            elif success_rate < previous_score:
-                improvement = 'Geriledi'
-            else:
-                improvement = 'Aynı'
-
-        quiz.completed_at = completion_time
-        quiz.save(update_fields=['completed_at'])
-
-        LearningActivity.objects.create(
-            user=request.user,
-            activity_type='quiz_completed',
-            deck=quiz.deck,
-            details={
-                'quiz_id': quiz.id,
-                'total_questions': total_questions,
-                'correct_count': correct_count,
-                'wrong_count': wrong_count,
-                'success_rate': round(success_rate, 2),
-            }
-        )
-        
-        duration_seconds = max(
-            0,
-            int((completion_time - quiz.created_at).total_seconds())
-        )
-
-        duration_minutes = duration_seconds // 60
-        StudySession.objects.create(
-            user=request.user,
-            deck=quiz.deck,
-            duration_minutes=duration_minutes,
-            duration_seconds=duration_seconds,
-            success_rate=success_rate,
-            cards_learned=correct_count
-        )
-
-        return Response({
-            'quiz_id': quiz.id,
-            'total_questions': total_questions,
-            'correct_count': correct_count,
-            'wrong_count': wrong_count,
-            'success_rate': round(success_rate, 2),
-            'completed_at': quiz.completed_at,
-            'previous_quiz': {
-                'score': round(previous_score, 2) if previous_score is not None else None,
-                'correct_count': previous_correct_count,
-                'total_questions': previous_total_questions,
-            } if previous_quiz else None,
-            'improvement': improvement,
-        }, status=status.HTTP_200_OK)
-        
 
 @login_required
 @ensure_csrf_cookie
@@ -853,6 +498,7 @@ def update_profile_api(request):
 
     user.save()
 
+    current_target = UserTargetLanguage.objects.filter(user=user).first()
     if target_language is not None:
         if target_language != 'EN':
             return JsonResponse(

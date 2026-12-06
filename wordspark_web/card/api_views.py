@@ -8,7 +8,7 @@ from django.utils import timezone
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.views import APIView
 from django.db.models import F
-from .models import Card, Category, Deck, QuizAnswer, QuizQuestion
+from .models import Card, Category, Deck,Quiz,QuizAnswer, QuizQuestion
 import random
 from rest_framework.response import Response
 from .serializers import (
@@ -176,7 +176,11 @@ class QuizViewSet(viewsets.ModelViewSet):
         if not deck_id:
             return Response({"detail": "deck_id belirtilmek zorunda."}, status=status.HTTP_400_BAD_REQUEST)
             
-        deck = Deck.objects.filter(id=deck_id).first()
+        deck = Deck.objects.filter(
+            Q(visibility='public') | Q(creator=request.user),
+            id=deck_id
+        ).first()
+        
         if not deck:
             return Response({"detail": "Deste bulunamadı."}, status=status.HTTP_404_NOT_FOUND)
             
