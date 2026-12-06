@@ -6,11 +6,24 @@ from datetime import timedelta
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(os.path.join(BASE_DIR, '.env'))
 
-SECRET_KEY = 'django-insecure-*5y+1!_4+ti7(=r1pzfv)yo_^6m&5fps1fw8+f@pz2_@7fjv_^'
+# 1. SECRET_KEY kontrolü (Tanımlı değilse proje hiç başlamasın ki güvensiz çalışmasın)
+SECRET_KEY = os.getenv('SECRET_KEY')
+if not SECRET_KEY:
+    raise ValueError("Kritik Hata: SECRET_KEY .env dosyasında tanımlanmamış!")
 
-DEBUG = True
+# 2. DEBUG ayarı (Sadece .env içinde 'True' yazıyorsa True olur)
+DEBUG = os.getenv('DEBUG', 'False').lower() == 'true'
 
-ALLOWED_HOSTS = []
+# 3. ALLOWED_HOSTS (Virgülle ayrılmış liste olarak okur)
+ALLOWED_HOSTS = [
+    host.strip() for host in os.getenv('ALLOWED_HOSTS', '').split(',') if host.strip()
+]
+
+# 4. CORS Ayarları (Herkese açık kapıyı kapatıyoruz)
+CORS_ALLOW_ALL_ORIGINS = False
+CORS_ALLOWED_ORIGINS = [
+    origin.strip() for origin in os.getenv('CORS_ALLOWED_ORIGINS', '').split(',') if origin.strip()
+]
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -27,6 +40,7 @@ INSTALLED_APPS = [
     'admin_panel',
     'rest_framework',
     'rest_framework_simplejwt',
+    'rest_framework_simplejwt.token_blacklist',
     'corsheaders',
 ]
 
@@ -122,7 +136,6 @@ EMAIL_USE_TLS = True
 EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER')
 EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD')
 DEFAULT_FROM_EMAIL = EMAIL_HOST_USER
-ALLOWED_HOSTS = ['*']
 
 
 SIMPLE_JWT = {
@@ -132,4 +145,3 @@ SIMPLE_JWT = {
     'BLACKLIST_AFTER_ROTATION': True,
     'AUTH_HEADER_TYPES': ('Bearer',),
 }
-CORS_ALLOW_ALL_ORIGINS = True
