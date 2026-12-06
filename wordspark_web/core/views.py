@@ -713,11 +713,11 @@ def deck_detail_view(request, pk=None):
     deck = Deck.objects.filter(pk=pk).first() if pk else Deck.objects.first()
 
     if not deck:
-        return redirect('learn')
+        return redirect('card:learn')
     
     if not deck.is_active:
         messages.error(request, 'Bu deste şu anda kullanıma kapalı.')
-        return redirect('learn')
+        return redirect('card:learn')
 
     is_owner = deck.creator == request.user
     card_count = deck.cards.count()
@@ -753,7 +753,7 @@ def deck_detail_view(request, pk=None):
 def flashcard_view(request, deck_id, only_unknown=False):
     deck = Deck.objects.filter(id=deck_id).first()
     if not deck:
-        return redirect('learn')
+        return redirect('card:learn')
         
     user_settings, created = UserSettings.objects.get_or_create(user=request.user)
         
@@ -779,7 +779,7 @@ def flashcard_view(request, deck_id, only_unknown=False):
 def deck_summary_view(request, deck_id):
     deck = Deck.objects.filter(id=deck_id).first()
     if not deck:
-        return redirect('learn')
+        return redirect('card:learn')
     
     known_card_ids = UserCardProgress.objects.filter(
         user=request.user, card__deck=deck, repetition_level__gt=0

@@ -34,7 +34,7 @@ from collections import defaultdict
 from .models import (
     EmailVerification, User, UserTargetLanguage, ROLE_CHOICES, LANGUAGE_CHOICES, UserSettings
 )
-
+from django.core.cache import cache
 from .forms import CustomPasswordChangeForm, EmailVerificationForm, LoginForm, RegisterForm
 
 # Create your views here.
@@ -115,18 +115,30 @@ class UserLoginView(LoginView):
         
         return super().form_invalid(form)
     
+from django.core.cache import cache
+
 class VerifyEmailView(FormView):
     form_class = EmailVerificationForm
     template_name = 'verify_email.html'
 
     def dispatch(self, request, *args, **kwargs):
         if not request.session.get('verification_user_id'):
-            return redirect('register')
+            return redirect('users:register')
         return super().dispatch(request, *args, **kwargs)
 
     def form_valid(self, form):
         user_id = self.request.session.get('verification_user_id')
         code = form.cleaned_data['code']
+
+        # 1. Brute-force kontrolü
+        cache_key = f"verify_web_attempts_{user_id}"
+        attempts = cache.get(cache_key, 0)
+
+        if attempts >= 5:
+            form.add_error('code', 'Çok fazla hatalı deneme yaptınız. Lütfen 15 dakika sonra tekrar deneyin.')
+            return self.form_invalid(form)
+
+        # 2. Kod kontrolü
         verification = (
             EmailVerification.objects
             .filter(user_id=user_id, code=code, verified_at__isnull=True, expires_at__gt=timezone.now())
@@ -134,8 +146,13 @@ class VerifyEmailView(FormView):
             .first()
         )
         if verification is None:
-            form.add_error('code', 'Invalid or expired verification code.')
+            cache.set(cache_key, attempts + 1, timeout=900)
+            kalan = 4 - attempts
+            form.add_error('code', f'Geçersiz veya süresi dolmuş doğrulama kodu. Kalan deneme: {max(0, kalan)}')
             return self.form_invalid(form)
+
+        # 3. Başarılıysa sayacı sıfırla
+        cache.delete(cache_key)
 
         user = verification.user
         user.is_active = True
@@ -150,13 +167,13 @@ class ResendVerificationCodeView(View):
     def post(self, request, *args, **kwargs):
         user_id = request.session.get('verification_user_id')
         if not user_id:
-            return redirect('register')
+            return redirect('users:register')
 
         user = User.objects.filter(id=user_id, is_active=False).first()
 
         if user is None:
             request.session.pop('verification_user_id', None)
-            return redirect('register')
+            return redirect('users:register')
 
         now = timezone.now()
         EmailVerification.objects.filter(user=user, verified_at__isnull=True).update(expires_at=now)
@@ -188,7 +205,7 @@ class ResendVerificationCodeView(View):
             fail_silently=False,
         )
         messages.success(request, 'A new verification code has been sent.')
-        return redirect('verify_email')
+        return redirect('users:verify_email')
 
 
 class UserLogoutView(LogoutView):

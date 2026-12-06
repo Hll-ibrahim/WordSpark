@@ -6,7 +6,7 @@
   
   <div class="card shadow-none border rounded-4 text-center p-5 bg-white" style="max-width: 600px; width: 100%;">
     
-    {% if 'card:quiz' %}
+    {% if quiz and quiz.deck %}
       <div class="mb-4">
         <div class="bg-label-primary rounded-circle d-inline-flex align-items-center justify-content-center" style="width: 90px; height: 90px;">
           <i class="bx bx-trophy fs-1 text-primary" style="font-size: 3.5rem !important;"></i>
@@ -46,7 +46,7 @@
         <a href="{% url 'card:quiz_question' %}?deck_id={{ quiz.deck.id }}" class="btn btn-primary py-3 rounded-pill fw-medium fs-5 shadow-sm">
           <i class="bx bx-refresh me-1"></i> Quizi Tekrar Çöz
         </a>
-        <a href="{% url 'card:deck_detail' quiz.deck.id %}" class="btn btn-outline-secondary py-3 rounded-pill fw-medium fs-5">
+          <a href="{% url 'card:deck_detail' quiz.deck.id %}" class="btn btn-outline-secondary py-3 rounded-pill fw-medium fs-5">
           Desteye Geri Dön
         </a>
       </div>

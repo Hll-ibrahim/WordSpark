@@ -1,25 +1,23 @@
+from rest_framework.decorators import action
 from rest_framework import viewsets
 from rest_framework.permissions import IsAuthenticated
-from django.db.models import Count, Q, Value, BooleanField
-from .models import Category, Deck, Card, Quiz
-from rest_framework.decorators import action
-from rest_framework.response import Response
+from django.db.models import Count, Q, Exists, OuterRef, Value, BooleanField
+from .permissions import IsDeckOwner, IsOwnerOrReadOnly
 from rest_framework import status
 from django.utils import timezone
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.views import APIView
 from django.db.models import F
-from .models import QuizAnswer, QuizQuestion
+from .models import Card, Category, Deck, QuizAnswer, QuizQuestion
 import random
+from rest_framework.response import Response
 from .serializers import (
-    CategorySerializer, 
-    DeckListSerializer, 
-    DeckDetailSerializer, 
-    CardSerializer, 
+    CategorySerializer,
+    DeckListSerializer,
+    DeckDetailSerializer,
+    CardSerializer,
     QuizSerializer,
-    QuizQuestion,
-    UserProfileSerializer
-    
+    QuizQuestionSerializer,
 )
 from django.utils import timezone
 from datetime import timedelta
@@ -33,7 +31,7 @@ class CategoryViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
 
 class DeckViewSet(viewsets.ModelViewSet):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsOwnerOrReadOnly]
 
     def get_serializer_class(self):
         if self.action == 'retrieve':
@@ -42,17 +40,27 @@ class DeckViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
-
-        qs = Deck.objects.filter(Q(visibility='public') | Q(creator=user))
-        qs = qs.annotate(card_count=Count('cards'))
-        qs = qs.annotate(is_favorited=Value(False, output_field=BooleanField()))
-        
-        return qs
+        return (
+            Deck.objects.filter(
+                Q(visibility='public') | Q(creator=user)
+            )
+            .annotate(
+                card_count=Count('cards', distinct=True),
+                is_favorited=Exists(
+                    FavoriteDeck.objects.filter(
+                        user=user,
+                        deck=OuterRef('pk')
+                    )
+                )
+            )
+            .select_related('category', 'creator')
+            .distinct()
+        )
 
     def perform_create(self, serializer):
         serializer.save(creator=self.request.user)
-        
-    @action(detail=True, methods=['post'])
+
+    @action(detail=True, methods=['post'], permission_classes=[IsAuthenticated])
     def favorite(self, request, pk=None):
         deck = self.get_object()
         favorite, created = FavoriteDeck.objects.get_or_create(user=request.user, deck=deck)
@@ -68,29 +76,40 @@ class DeckViewSet(viewsets.ModelViewSet):
             'is_favorited': is_favorited
         })
 
-
 class CardViewSet(viewsets.ModelViewSet):
     serializer_class = CardSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsDeckOwner]
 
     def get_queryset(self):
-        qs = Card.objects.all()
-        deck_id = self.request.query_params.get('deck')
-        if deck_id:
-            qs = qs.filter(deck_id=deck_id)
-        qs = qs.annotate(is_favorited=Value(False, output_field=BooleanField()))
-        
-        return qs
+        user = self.request.user
+        return (
+            Card.objects.filter(
+                Q(deck__visibility='public') | Q(deck__creator=user)
+            )
+            .annotate(
+                is_favorited=Exists(
+                    FavoriteCard.objects.filter(
+                        user=user,
+                        card=OuterRef('pk')
+                    )
+                )
+            )
+            .select_related('deck')
+            .distinct()
+        )
+
     def perform_create(self, serializer):
         deck = serializer.validated_data.get('deck')
-        
         if not deck:
             raise PermissionDenied('deck gönderilmedi.')
-            
-        # Sahiplik kontrolü
         if deck.creator_id != self.request.user.id:
             raise PermissionDenied("Bu desteye kart ekleme yetkiniz yok.")
+        serializer.save()
 
+    def perform_update(self, serializer):
+        deck = serializer.validated_data.get('deck')
+        if deck and deck.creator_id != self.request.user.id:
+            raise PermissionDenied("Kartı başka bir kullanıcının destesine taşıyamazsınız.")
         serializer.save()
         
     @action(detail=True, methods=['post'], url_path='review')
@@ -124,7 +143,7 @@ class CardViewSet(viewsets.ModelViewSet):
             'next_review_at': progress.next_review_at,
         }, status=status.HTTP_200_OK)
 
-    @action(detail=True, methods=['post'], url_path='favorite')
+    @action(detail=True, methods=['post'], permission_classes=[IsAuthenticated])
     def favorite(self, request, pk=None):
         card = self.get_object()
         favorite = FavoriteCard.objects.filter(user=request.user, card=card)

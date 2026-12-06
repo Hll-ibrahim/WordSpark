@@ -6,7 +6,7 @@ import re
 from datetime import timedelta
 import pytz
 from django.shortcuts import render, redirect, get_object_or_404
-from django.http import JsonResponse
+from django.http import JsonResponse, request
 from django.db import models
 from django.db.models import Count, Exists, OuterRef, Q, F, Sum, Avg
 from django.contrib import messages
@@ -17,7 +17,7 @@ from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, IsAdminUser
-from rest_framework.views import APIView
+from rest_framework.views import APIView, Http404
 from rest_framework.exceptions import PermissionDenied
 
 from users.models import (
@@ -53,6 +53,13 @@ from activity.models import (
     LearningActivity, 
     StudySession
 )
+
+def get_accessible_deck(deck_id, user):
+    deck = get_object_or_404(Deck, id=deck_id)
+    # Deste public değilse ve isteği atan kişi destenin sahibi değilse engelle
+    if deck.visibility != 'public' and deck.creator != user:
+        raise Http404("Deste bulunamadı.")
+    return deck
 
 class CategoryViewSet(viewsets.ModelViewSet):
     queryset = Category.objects.all()
@@ -352,29 +359,29 @@ def learn_view(request):
 
 @login_required
 def deck_detail_view(request, pk=None):
-    deck = Deck.objects.filter(pk=pk).first() if pk else Deck.objects.first()
-
-    if not deck:
-        return redirect('learn')
+    if not pk:
+        return redirect('card:learn')
+        
+    deck = get_accessible_deck(pk, request.user)
     
     if not deck.is_active:
         messages.error(request, 'Bu deste şu anda kullanıma kapalı.')
-        return redirect('learn')
+        return redirect('card:learn')
 
     is_owner = deck.creator == request.user
     card_count = deck.cards.count()
     estimated_time = card_count * 2
     preview_cards = (
-    deck.cards
-    .annotate(
-        is_favorited=Exists(
-            FavoriteCard.objects.filter(
-                user=request.user,
-                card=OuterRef('pk')
+        deck.cards
+        .annotate(
+            is_favorited=Exists(
+                FavoriteCard.objects.filter(
+                    user=request.user,
+                    card=OuterRef('pk')
+                )
             )
         )
-    )
-)[:3]
+    )[:3]
     is_favorited = FavoriteDeck.objects.filter(
         user=request.user,
         deck=deck
@@ -391,11 +398,10 @@ def deck_detail_view(request, pk=None):
 
     return render(request, 'deck_detail.html', context)
 
+
 @login_required
 def flashcard_view(request, deck_id, only_unknown=False):
-    deck = Deck.objects.filter(id=deck_id).first()
-    if not deck:
-        return redirect('learn')
+    deck = get_accessible_deck(deck_id, request.user)
         
     user_settings, created = UserSettings.objects.get_or_create(user=request.user)
         
@@ -419,9 +425,7 @@ def flashcard_view(request, deck_id, only_unknown=False):
 
 @login_required
 def deck_summary_view(request, deck_id):
-    deck = Deck.objects.filter(id=deck_id).first()
-    if not deck:
-        return redirect('learn')
+    deck = get_accessible_deck(deck_id, request.user)
     
     known_card_ids = UserCardProgress.objects.filter(
         user=request.user, card__deck=deck, repetition_level__gt=0
@@ -441,13 +445,13 @@ def deck_summary_view(request, deck_id):
     return render(request, 'deck_summary.html', context)
 
 
+
 @login_required
 def quiz_question_view(request):
     deck_id = request.GET.get('deck_id')
-    deck = Deck.objects.filter(id=deck_id).first() if deck_id else None
+    deck = get_accessible_deck(deck_id, request.user) if deck_id else None
     context = {'deck': deck, 'deck_id': deck_id}
     return render(request, 'quiz_question.html', context)
-
 
 @login_required
 def quiz_summary_view(request):
@@ -464,6 +468,10 @@ def quiz_summary_view(request):
         wrong_count = total - correct_count
         if total > 0:
             success_rate = round((correct_count / total) * 100, 2)
+            
+    if not quiz:
+        messages.warning(request, "Görüntülenecek quiz özeti bulunamadı.")
+        return redirect('card:learn')
             
     context = {
         'quiz': quiz,

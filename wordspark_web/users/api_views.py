@@ -1,3 +1,5 @@
+import token
+
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
@@ -10,17 +12,41 @@ from django.contrib.auth.tokens import default_token_generator
 from django.utils.http import urlsafe_base64_encode
 from django.utils.encoding import force_bytes
 import secrets
-
+import os
+from django.core.cache import cache
 from .models import EmailVerification, User, UserSettings
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 
 class RegisterAPIView(APIView):
     def post(self, request):
-        username = request.data.get('username')
-        email = request.data.get('email')
+        username = (request.data.get('username') or '').strip()
+        email = (request.data.get('email') or '').strip()
         password = request.data.get('password')
 
+        if not username or not email or not password:
+            return Response(
+                {'error': 'Kullanıcı adı, e-posta ve şifre zorunludur.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if User.objects.filter(username=username).exists():
+            return Response(
+                {'error': 'Bu kullanıcı adı zaten alınmış.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
         if User.objects.filter(email=email).exists():
-            return Response({'error': 'Bu e-posta zaten kayıtlı.'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response(
+                {'error': 'Bu e-posta zaten kayıtlı.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Django'nun settings.py içindeki şifre kurallarını çalıştır
+        try:
+            validate_password(password)
+        except ValidationError as e:
+            return Response({'error': e.messages[0]}, status=status.HTTP_400_BAD_REQUEST)
 
         # Kullanıcıyı pasif olarak oluştur
         user = User.objects.create_user(username=username, email=email, password=password)
@@ -51,7 +77,6 @@ class RegisterAPIView(APIView):
             fail_silently=False,
         )
 
-        # Mobil uygulamaya Session yerine başarılı mesajı ve email bilgisini dönüyoruz
         return Response({
             'message': 'Kayıt başarılı. Doğrulama kodu e-postanıza gönderildi.',
             'email': user.email
@@ -63,7 +88,20 @@ class VerifyEmailAPIView(APIView):
         email = request.data.get('email')
         code = request.data.get('code')
 
-        # Gelen email ve koda göre veritabanında arama yapıyoruz (Session kullanmadan)
+        if not email or not code:
+            return Response({'error': 'E-posta ve doğrulama kodu gereklidir.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        # 1. Brute-force kontrolü (15 dakika = 900 saniye kilit)
+        cache_key = f"verify_api_attempts_{email}"
+        attempts = cache.get(cache_key, 0)
+
+        if attempts >= 5:
+            return Response(
+                {'error': 'Çok fazla hatalı deneme yaptınız. Lütfen 15 dakika sonra tekrar deneyin.'},
+                status=status.HTTP_429_TOO_MANY_REQUESTS
+            )
+
+        # 2. Kod kontrolü
         verification = EmailVerification.objects.filter(
             user__email=email, 
             code=code, 
@@ -72,9 +110,17 @@ class VerifyEmailAPIView(APIView):
         ).select_related('user').first()
 
         if not verification:
-            return Response({'error': 'Geçersiz veya süresi dolmuş doğrulama kodu.'}, status=status.HTTP_400_BAD_REQUEST)
+            # Hatalı deneme sayacını artır
+            cache.set(cache_key, attempts + 1, timeout=900)
+            kalan = 4 - attempts
+            return Response(
+                {'error': f'Geçersiz veya süresi dolmuş doğrulama kodu. Kalan deneme: {max(0, kalan)}'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
 
-        # Kullanıcıyı Aktifleştir
+        # 3. Başarılıysa sayacı sıfırla ve kullanıcıyı aktifleştir
+        cache.delete(cache_key)
+
         user = verification.user
         user.is_active = True
         user.save(update_fields=['is_active'])
@@ -105,14 +151,41 @@ class SettingsAPIView(APIView):
 
     def post(self, request):
         settings_obj, _ = UserSettings.objects.get_or_create(user=request.user)
-        
-        # İstekten (JSON) gelen verileri alıp kaydediyoruz
+
+        # transition_duration sayısal doğrulama
+        if 'transition_duration' in request.data:
+            try:
+                duration = int(request.data.get('transition_duration'))
+                if duration < 1 or duration > 60:
+                    return Response(
+                        {'error': 'Geçiş süresi 1 ile 60 saniye arasında olmalıdır.'},
+                        status=status.HTTP_400_BAD_REQUEST
+                    )
+                settings_obj.transition_duration = duration
+            except (ValueError, TypeError):
+                return Response(
+                    {'error': 'transition_duration sayısal bir değer olmalıdır.'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+        # Boolean yardımcısı (JSON'dan bool veya "true"/"false" string gelebilir)
+        def to_bool(val, default):
+            if isinstance(val, bool):
+                return val
+            if isinstance(val, str):
+                return val.lower() in ('true', '1', 'yes')
+            return default
+
         settings_obj.theme = request.data.get('theme', settings_obj.theme)
-        settings_obj.study_reminders = request.data.get('study_reminders', settings_obj.study_reminders)
-        settings_obj.quiz_notifications = request.data.get('quiz_notifications', settings_obj.quiz_notifications)
-        settings_obj.transition_duration = int(request.data.get('transition_duration', settings_obj.transition_duration))
+        settings_obj.study_reminders = to_bool(request.data.get('study_reminders'), settings_obj.study_reminders)
+        settings_obj.quiz_notifications = to_bool(request.data.get('quiz_notifications'), settings_obj.quiz_notifications)
+        settings_obj.auto_card_transition = to_bool(request.data.get('auto_card_transition'), settings_obj.auto_card_transition)
+        settings_obj.shuffle_cards = to_bool(request.data.get('shuffle_cards'), settings_obj.shuffle_cards)
+        settings_obj.sound_effects = to_bool(request.data.get('sound_effects'), settings_obj.sound_effects)
+        settings_obj.pronunciations = to_bool(request.data.get('pronunciations'), settings_obj.pronunciations)
+
         settings_obj.save()
-        
+
         return Response({'message': 'Ayarlarınız başarıyla güncellendi.'}, status=status.HTTP_200_OK)
     
 class PasswordResetRequestAPIView(APIView):
@@ -128,7 +201,8 @@ class PasswordResetRequestAPIView(APIView):
             uid = urlsafe_base64_encode(force_bytes(user.pk))
             token = default_token_generator.make_token(user)
             
-            reset_link = f"http://127.0.0.1:8000/users/password-reset/confirm/{uid}/{token}/"
+            base_url = os.getenv('SITE_URL', request.build_absolute_uri('/').rstrip('/'))
+            reset_link = f"{base_url}/users/password-reset/confirm/{uid}/{token}/"
 
             html_message = render_to_string(
                 'password/password_reset_email.html', 
